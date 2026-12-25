@@ -8,11 +8,9 @@
   <title>Christmas Fireplace Room</title>
   <style>
     :root {
-      --bar-h: 58px;
-      --rail-w: 0px;
       --gold: #f5e4c0;
       --gold-border: rgba(215, 168, 86, 0.45);
-      --panel-bg: rgba(14, 14, 22, 0.86);
+      --panel-bg: rgba(14, 12, 18, 0.66);
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
@@ -20,7 +18,6 @@
       height: 100%;
       height: 100dvh;
       background: #060609;
-      background: radial-gradient(ellipse at 50% 44%, rgba(56, 26, 12, 0.36) 0%, rgba(10, 10, 16, 0.92) 56%, #050508 100%);
       overflow: hidden;
       font-family: Consolas, ui-monospace, Menlo, monospace;
       user-select: none;
@@ -29,86 +26,87 @@
       touch-action: manipulation;
     }
     .app {
-      position: relative;
+      position: fixed;
+      inset: 0;
       width: 100%;
       height: 100%;
       height: 100dvh;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
+      overflow: hidden;
     }
     .stage {
-      position: relative;
-      flex: 0 0 auto;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: min(96vw, calc(96dvh * 240 / 290));
-      height: min(96dvh, calc(96vw * 290 / 240));
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
     }
     canvas#view {
       width: 100%;
       height: 100%;
       display: block;
-      image-rendering: pixelated;
-      image-rendering: crisp-edges;
-      box-shadow: 0 22px 70px rgba(0, 0, 0, 0.85);
-      border-radius: 6px;
+      image-rendering: auto;
       cursor: pointer;
       touch-action: none;
     }
     .badge {
-      position: absolute;
-      top: 12px;
-      left: 12px;
-      max-width: calc(100% - 24px);
-      padding: 8px 12px;
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      left: max(10px, env(safe-area-inset-left));
+      max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+      padding: 7px 11px;
       border-radius: 8px;
       background: rgba(14, 14, 20, 0.84);
       border: 1px solid rgba(190, 145, 70, 0.78);
       color: var(--gold);
-      font-size: clamp(10.5px, 2.8vw, 12px);
+      font-size: clamp(11px, 2.8vw, 12px);
       line-height: 1.45;
       white-space: pre-wrap;
       word-break: break-word;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.25s ease;
-      z-index: 3;
+      z-index: 6;
     }
     .audio-pill {
-      position: absolute;
-      bottom: 14px;
-      right: 14px;
+      position: fixed;
+      top: max(10px, env(safe-area-inset-top));
+      right: max(10px, env(safe-area-inset-right));
       padding: 7px 12px;
       border-radius: 999px;
-      background: rgba(16, 16, 24, 0.84);
-      border: 1px solid rgba(215, 168, 86, 0.6);
+      background: rgba(16, 14, 22, 0.78);
+      border: 1px solid rgba(215, 168, 86, 0.58);
       color: var(--gold);
       font-family: inherit;
       font-size: 11px;
       cursor: pointer;
       opacity: 0.94;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       transition: opacity 0.35s ease;
-      z-index: 4;
+      z-index: 5;
     }
     .audio-pill.hidden {
       opacity: 0;
       pointer-events: none;
     }
     .mobile-dock {
-      position: relative;
       display: none;
-      flex: 0 0 auto;
-      width: min(96vw, 440px);
-      max-width: calc(100% - 12px);
+      position: fixed;
+      bottom: max(10px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)), 430px);
       flex-direction: column;
       align-items: center;
       gap: 6px;
       z-index: 5;
+    }
+    .app.dock-corner .mobile-dock {
+      left: auto;
+      right: max(12px, env(safe-area-inset-right));
+      transform: none;
+      width: min(372px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
     }
     .dock-bar {
       width: 100%;
@@ -120,8 +118,9 @@
       border-radius: 14px;
       background: var(--panel-bg);
       border: 1px solid var(--gold-border);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
       overflow-x: auto;
       scrollbar-width: none;
     }
@@ -137,12 +136,12 @@
       gap: 5px;
       padding: 8px;
       border-radius: 14px;
-      background: rgba(12, 12, 18, 0.94);
+      background: rgba(12, 12, 18, 0.90);
       border: 1px solid var(--gold-border);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
-      max-height: 45dvh;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+      max-height: 44dvh;
       overflow-y: auto;
     }
     .mobile-dock.expanded .dock-drawer { display: flex; }
@@ -152,7 +151,7 @@
       padding: 6px 8px;
       border-radius: 999px;
       border: 1px solid rgba(215, 168, 86, 0.35);
-      background: rgba(28, 24, 22, 0.85);
+      background: rgba(28, 24, 22, 0.78);
       color: var(--gold);
       font-family: inherit;
       font-size: 11px;
@@ -169,108 +168,74 @@
     }
     .ctrl-btn:active { transform: scale(0.95); }
     .ctrl-btn.active {
-      background: rgba(190, 128, 42, 0.34);
-      border-color: rgba(245, 200, 110, 0.88);
-      box-shadow: 0 0 10px rgba(235, 170, 72, 0.25);
+      background: rgba(190, 128, 42, 0.38);
+      border-color: rgba(245, 200, 110, 0.90);
+      box-shadow: 0 0 10px rgba(235, 170, 72, 0.28);
     }
     .dock-drawer .ctrl-btn { flex: 0 1 auto; }
     .dock-fab {
       display: none;
       position: fixed;
-      right: max(10px, env(safe-area-inset-right));
-      bottom: max(10px, env(safe-area-inset-bottom));
+      right: max(12px, env(safe-area-inset-right));
+      bottom: max(12px, env(safe-area-inset-bottom));
       min-height: 34px;
-      padding: 6px 11px;
+      padding: 6px 12px;
       border-radius: 999px;
       border: 1px solid var(--gold-border);
       background: var(--panel-bg);
       color: var(--gold);
       font-family: inherit;
       font-size: 11px;
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
       cursor: pointer;
       z-index: 6;
     }
     .app.dock-hidden .mobile-dock { display: none !important; }
     .app.dock-hidden .dock-fab { display: inline-flex; align-items: center; }
-    .app.dock-hidden { --bar-h: 0px; --rail-w: 0px; gap: 0; }
 
-    /* Mobile / Touch Viewports */
-    @media (max-width: 820px), (hover: none) and (pointer: coarse) {
-      .app {
-        justify-content: center;
-        gap: 6px;
-      }
-      .stage {
-        width: min(
-          calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)),
-          calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--bar-h) - 10px) * 240 / 290)
-        );
-        height: min(
-          calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--bar-h) - 10px),
-          calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) * 290 / 240)
-        );
-      }
-      canvas#view {
-        border-radius: 0;
-        box-shadow: 0 0 38px rgba(0, 0, 0, 0.85);
-      }
-      .badge {
-        top: 8px;
-        left: 8px;
-        max-width: calc(100% - 16px);
-        padding: 6px 9px;
-      }
-      .audio-pill {
-        top: 8px;
-        right: 8px;
-        bottom: auto;
-      }
+    /* Show touch dock automatically on phones & tablets (up to 1180px or coarse pointer) */
+    @media (max-width: 1180px), (hover: none) and (pointer: coarse) {
       .mobile-dock {
         display: flex;
       }
     }
-
-    @media (max-width: 720px) {
-      canvas#view {
-        image-rendering: auto;
+    /* Float dock in bottom-right corner on tablets & landscape so center MERRY CHRISTMAS stays 100% clear */
+    @media (min-width: 640px), (orientation: landscape) and (min-width: 560px) {
+      .mobile-dock {
+        left: auto;
+        right: max(12px, env(safe-area-inset-right));
+        transform: none;
+        width: auto;
+        min-width: 260px;
+        max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+      }
+      .mobile-dock .dock-bar {
+        padding: 4px 5px;
+        gap: 3px;
+      }
+      .mobile-dock .ctrl-btn {
+        flex: 0 0 auto;
+        min-height: 30px;
+        padding: 5px 8px;
+        font-size: 10.5px;
+      }
+      .mobile-dock .dock-drawer {
+        width: min(360px, calc(100vw - 24px));
+        left: auto;
+        right: 0;
       }
     }
-
-    /* Short Mobile Landscape Layout */
-    @media (max-height: 540px) and (orientation: landscape) and (max-width: 960px) {
-      :root { --bar-h: 0px; --rail-w: 168px; }
-      .app {
-        flex-direction: row;
+    /* Desktop can also toggle controls via corner pill */
+    @media (min-width: 1181px) and (hover: hover) and (pointer: fine) {
+      .dock-fab {
+        display: inline-flex;
         align-items: center;
-        justify-content: center;
-        gap: 10px;
+        opacity: 0.72;
       }
-      .stage {
-        width: min(
-          calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--rail-w) - 16px),
-          calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 6px) * 240 / 290)
-        );
-        height: min(
-          calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 6px),
-          calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--rail-w) - 16px) * 290 / 240)
-        );
-      }
-      .mobile-dock {
-        display: flex;
-        width: 158px;
-        max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);
-        overflow-y: auto;
-      }
-      .dock-bar {
-        flex-wrap: wrap;
-        justify-content: center;
-        overflow-x: visible;
-      }
-      .dock-drawer {
-        position: static;
-        box-shadow: none;
-        max-height: none;
-      }
+      .dock-fab:hover { opacity: 1; }
+      .app.desktop-open .mobile-dock { display: flex; }
+      .app.desktop-open .dock-fab { display: none; }
     }
   </style>
 </head>
@@ -311,19 +276,9 @@
 (() => {
   "use strict";
 
-  const W = 240;
-  const H = 290;
-  const N = W * H;
-  const W2 = W >> 1;   // 120
-  const H2 = H >> 1;   // 145
-  const N2 = W2 * H2;
-  const W4 = W >> 2;   // 60
-  const H4 = H >> 2;   // 72
-  const N4 = W4 * H4;
-
+  const CORE_W = 240;
+  const CORE_H = 290;
   const CELL = 3;
-  const CANVAS_W = W * CELL; // 720
-  const CANVAS_H = H * CELL; // 870
   const LOOP = 20.2;
   const BEAT_SEC = LOOP / 36.0;
   const SAMPLE_RATE = 44100;
@@ -389,8 +344,11 @@
   }
 
   function hash2(ix, iy) {
-    const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123;
-    return n - Math.floor(n);
+    const x = Math.round(ix * 16.0) | 0;
+    const y = Math.round(iy * 16.0) | 0;
+    let h = Math.imul(x, 374761393) + Math.imul(y, 668265263);
+    h = Math.imul(h ^ (h >>> 13), 1274126177);
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
   }
 
   function vnoise(x, y) {
@@ -416,48 +374,34 @@
     return tot / norm;
   }
 
-  function polyMask(pts) {
-    const m = new Uint8Array(N);
-    let minY = H, maxY = 0;
+  function rasterPoly(pts, ox, oy, w, h, cb) {
+    let minY = h, maxY = -1;
     for (const p of pts) {
-      if (p[1] < minY) minY = p[1];
-      if (p[1] > maxY) maxY = p[1];
+      const sy = p[1] + oy;
+      if (sy < minY) minY = sy;
+      if (sy > maxY) maxY = sy;
     }
     const yStart = Math.max(0, Math.floor(minY));
-    const yEnd = Math.min(H - 1, Math.ceil(maxY));
-    for (let y = yStart; y <= yEnd; y++) {
-      const py = y + 0.5;
+    const yEnd = Math.min(h - 1, Math.ceil(maxY));
+    for (let py = yStart; py <= yEnd; py++) {
+      const syMid = py - oy + 0.5;
       const xs = [];
       for (let i = 0; i < pts.length; i++) {
         const a = pts[i];
         const b = pts[(i + 1) % pts.length];
-        if ((a[1] <= py && b[1] > py) || (b[1] <= py && a[1] > py)) {
-          xs.push(a[0] + ((py - a[1]) * (b[0] - a[0])) / (b[1] - a[1]));
+        if ((a[1] <= syMid && b[1] > syMid) || (b[1] <= syMid && a[1] > syMid)) {
+          xs.push(a[0] + ((syMid - a[1]) * (b[0] - a[0])) / (b[1] - a[1]));
         }
       }
       xs.sort((u, v) => u - v);
       for (let k = 0; k + 1 < xs.length; k += 2) {
-        const x0 = Math.max(0, Math.floor(xs[k] + 0.5));
-        const x1 = Math.min(W - 1, Math.floor(xs[k + 1] - 0.5));
-        const row = y * W;
-        for (let x = x0; x <= x1; x++) m[row + x] = 1;
+        const x0 = Math.max(0, Math.floor(xs[k] + ox + 0.5));
+        const x1 = Math.min(w - 1, Math.floor(xs[k + 1] + ox - 0.5));
+        const row = py * w;
+        for (let px = x0; px <= x1; px++) {
+          cb(row + px, px - ox, py - oy);
+        }
       }
-    }
-    return m;
-  }
-
-  // Precompute grid noise lookup tables
-  const FBM_PLASTER = new Float32Array(N);
-  const FBM_FINE = new Float32Array(N);
-  const FBM_MED = new Float32Array(N);
-  const CELL_HASH = new Float32Array(N);
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const i = y * W + x;
-      FBM_PLASTER[i] = fbm(x * 0.15, y * 0.15, 3);
-      FBM_FINE[i] = fbm(x * 0.65, y * 0.65, 3);
-      FBM_MED[i] = fbm(x * 0.22, y * 0.22, 3);
-      CELL_HASH[i] = hash2(x, y);
     }
   }
 
@@ -538,17 +482,51 @@
         const i00 = (r0 + x0) * 3, i01 = (r0 + x1) * 3;
         const i10 = (r1 + x0) * 3, i11 = (r1 + x1) * 3;
         const di = (outRow + x) * 3;
-        for (let c = 0; c < 3; c++) {
-          const top = src[i00 + c] * wx0 + src[i01 + c] * wx;
-          const bot = src[i10 + c] * wx0 + src[i11 + c] * wx;
-          dst[di + c] = top * wy0 + bot * wy;
-        }
+        dst[di] = (src[i00] * wx0 + src[i01] * wx) * wy0 + (src[i10] * wx0 + src[i11] * wx) * wy;
+        dst[di + 1] = (src[i00 + 1] * wx0 + src[i01 + 1] * wx) * wy0 + (src[i10 + 1] * wx0 + src[i11 + 1] * wx) * wy;
+        dst[di + 2] = (src[i00 + 2] * wx0 + src[i01 + 2] * wx) * wy0 + (src[i10 + 2] * wx0 + src[i11 + 2] * wx) * wy;
       }
     }
   }
 
   class Room {
-    constructor() {
+    constructor(gridW = CORE_W, gridH = CORE_H) {
+      this.W = gridW;
+      this.H = gridH;
+      this.N = gridW * gridH;
+      this.W2 = gridW >> 1;
+      this.H2 = gridH >> 1;
+      this.N2 = this.W2 * this.H2;
+      this.W4 = gridW >> 2;
+      this.H4 = gridH >> 2;
+      this.N4 = this.W4 * this.H4;
+
+      this.ox = Math.max(0, Math.round((gridW - CORE_W) * 0.44));
+      this.oy = Math.max(0, Math.round((gridH - CORE_H) * 0.45));
+      this.sxMin = -this.ox;
+      this.sxMax = gridW - this.ox;
+      this.syMin = -this.oy;
+      this.syMax = gridH - this.oy;
+
+      const N = this.N, W = this.W, H = this.H, ox = this.ox, oy = this.oy;
+
+      // Grid noise lookup tables in world coordinates (sx, sy)
+      this.fbmPlaster = new Float32Array(N);
+      this.fbmFine = new Float32Array(N);
+      this.fbmMed = new Float32Array(N);
+      this.cellHash = new Float32Array(N);
+      for (let py = 0; py < H; py++) {
+        const sy = py - oy;
+        for (let px = 0; px < W; px++) {
+          const sx = px - ox;
+          const i = py * W + px;
+          this.fbmPlaster[i] = fbm(sx * 0.15, sy * 0.15, 3);
+          this.fbmFine[i] = fbm(sx * 0.65, sy * 0.65, 3);
+          this.fbmMed[i] = fbm(sx * 0.22, sy * 0.22, 3);
+          this.cellHash[i] = hash2(sx, sy);
+        }
+      }
+
       this.alb = new Float32Array(N * 3);
       this.dep = new Float32Array(N).fill(-1e3);
       this.emisBase = new Float32Array(N * 3);
@@ -559,6 +537,11 @@
       this.starMask = new Uint8Array(N);
       this.lights = [];
       this.stockings = [];
+
+      const winX0 = 207;
+      const winX1 = this.sxMax > 272 ? 257 : (this.sxMax > 243 ? 241 : this.sxMax);
+      const winY0 = this.oy > 0 ? Math.max(this.syMin + 24, 28 - Math.round(this.oy * 0.78)) : 28;
+      this.winBounds = { x0: winX0, x1: winX1, y0: winY0, y1: 178, rodY: winY0 - 16 };
 
       this._buildWallsAndFloor();
       this._buildWindowAndCurtain();
@@ -575,14 +558,16 @@
       this._assignChoreography();
 
       // Cache compact background slice behind both stockings
-      this._stockBox = { y0: 108, y1: 166, x0: 12, x1: 84 };
+      this._stockBox = { x0: 12 + ox, x1: 84 + ox, y0: 108 + oy, y1: 166 + oy };
       const sw = 84 - 12, sh = 166 - 108;
       this._stockBgAlb = new Float32Array(sw * sh * 3);
       this._stockBgDep = new Float32Array(sw * sh);
-      for (let y = 108; y < 166; y++) {
-        for (let x = 12; x < 84; x++) {
-          const si = y * W + x;
-          const di = (y - 108) * sw + (x - 12);
+      for (let sy = 108; sy < 166; sy++) {
+        const py = sy + oy;
+        for (let sx = 12; sx < 84; sx++) {
+          const px = sx + ox;
+          const si = py * W + px;
+          const di = (sy - 108) * sw + (sx - 12);
           this._stockBgDep[di] = this.dep[si];
           this._stockBgAlb[di * 3] = this.alb[si * 3];
           this._stockBgAlb[di * 3 + 1] = this.alb[si * 3 + 1];
@@ -590,37 +575,41 @@
         }
       }
 
-      // Vignette + fire bounce + night ambiance
+      // Warm room ambiance + fire bounce (soft corner vignette, never black void)
       this.vignette = new Float32Array(N);
       this.fireBounceMask = new Float32Array(N);
       this.nightAmb = new Float32Array(N * 3);
       this.frostAmb = new Float32Array(N * 3);
-      for (let y = 0; y < H; y++) {
-        for (let x = 0; x < W; x++) {
-          const i = y * W + x;
-          const vx = smooth((x - 145) / 110);
-          const vy = smooth((y - 230) / 60);
-          const vig = 1.0 - 0.58 * vx * vy;
+      for (let py = 0; py < H; py++) {
+        const sy = py - oy;
+        const ny = (py / H - 0.48) / 0.68;
+        for (let px = 0; px < W; px++) {
+          const sx = px - ox;
+          const i = py * W + px;
+          const nx = (px / W - 0.48) / 0.68;
+          const vig = Math.max(0.72, 1.0 - 0.24 * (nx * nx + ny * ny));
           this.vignette[i] = vig;
 
-          const fbd = Math.hypot((x - 58) * 0.65, (y - 196) * 0.72);
+          const fbd = Math.hypot((sx - 58) * 0.65, (sy - 196) * 0.72);
           let b = Math.exp(-(fbd * fbd) / (2 * 66 * 66)) * 0.95;
-          b += Math.exp(-(((x - 60) / 54) ** 2 + ((y - 222) / 36) ** 2)) * 0.85;
-          b *= Math.min(1, Math.max(0, (y - 110) / 22));
-          b *= Math.exp(-((Math.max(x - 118, 0) / 68) ** 2));
-          b *= Math.exp(-((Math.max(y - 246, 0) / 48) ** 2));
+          b += Math.exp(-(((sx - 60) / 54) ** 2 + ((sy - 222) / 36) ** 2)) * 0.85;
+          b *= Math.min(1, Math.max(0, (sy - 110) / 22));
+          b *= Math.exp(-((Math.max(sx - 118, 0) / 76) ** 2));
+          b *= Math.exp(-((Math.max(-20 - sx, 0) / 85) ** 2));
+          b *= Math.exp(-((Math.max(sy - 252, 0) / 68) ** 2));
           if (this.fireboxInterior[i]) b *= 1.45;
           b *= vig;
           if (this.windowGlass[i]) b = 0;
           this.fireBounceMask[i] = b;
 
-          const mb = Math.exp(-(((x - 226) ** 2) / 3600 + ((y - 120) ** 2) / 7500));
-          this.nightAmb[i * 3] = 0.045 + 0.025 * mb;
-          this.nightAmb[i * 3 + 1] = 0.055 + 0.035 * mb;
-          this.nightAmb[i * 3 + 2] = 0.088 + 0.065 * mb;
-          this.frostAmb[i * 3] = 0.048 + 0.036 * mb;
-          this.frostAmb[i * 3 + 1] = 0.070 + 0.051 * mb;
-          this.frostAmb[i * 3 + 2] = 0.135 + 0.094 * mb;
+          const mb = Math.exp(-(((sx - 226) ** 2) / 4800 + ((sy - 115) ** 2) / 9500));
+          const warm = Math.exp(-(((sx - 120) ** 2 + (sy - 140) ** 2) / 32000));
+          this.nightAmb[i * 3] = 0.068 + 0.028 * mb + 0.018 * warm;
+          this.nightAmb[i * 3 + 1] = 0.072 + 0.036 * mb + 0.014 * warm;
+          this.nightAmb[i * 3 + 2] = 0.105 + 0.065 * mb;
+          this.frostAmb[i * 3] = 0.068 + 0.036 * mb;
+          this.frostAmb[i * 3 + 1] = 0.088 + 0.051 * mb;
+          this.frostAmb[i * 3 + 2] = 0.150 + 0.094 * mb;
         }
       }
 
@@ -649,22 +638,22 @@
       // Reusable work buffers
       this._albWork = new Float32Array(this.alb);
       this._depWork = new Float32Array(this.dep);
-      this._gHalf = new Float32Array(N2 * 3);
-      this._gQuarter = new Float32Array(N4 * 3);
-      this._hQuarter = new Float32Array(N4 * 3);
-      this._nearHalf = new Float32Array(N2 * 3);
-      this._tmpHalf = new Float32Array(N2 * 3);
-      this._midQ = new Float32Array(N4 * 3);
-      this._heroQ = new Float32Array(N4 * 3);
-      this._farQ = new Float32Array(N4 * 3);
-      this._tmpQ = new Float32Array(N4 * 3);
-      this._combQ = new Float32Array(N4 * 3);
-      this._upMidHalf = new Float32Array(N2 * 3);
+      this._gHalf = new Float32Array(this.N2 * 3);
+      this._gQuarter = new Float32Array(this.N4 * 3);
+      this._hQuarter = new Float32Array(this.N4 * 3);
+      this._nearHalf = new Float32Array(this.N2 * 3);
+      this._tmpHalf = new Float32Array(this.N2 * 3);
+      this._midQ = new Float32Array(this.N4 * 3);
+      this._heroQ = new Float32Array(this.N4 * 3);
+      this._farQ = new Float32Array(this.N4 * 3);
+      this._tmpQ = new Float32Array(this.N4 * 3);
+      this._combQ = new Float32Array(this.N4 * 3);
+      this._upMidHalf = new Float32Array(this.N2 * 3);
       this._diffFull = new Float32Array(N * 3);
       this._fireB = new Float32Array(N * 3);
       this._hdr = new Float32Array(N * 3);
-      this._brightHalf = new Float32Array(N2 * 3);
-      this._bloomHalf = new Float32Array(N2 * 3);
+      this._brightHalf = new Float32Array(this.N2 * 3);
+      this._bloomHalf = new Float32Array(this.N2 * 3);
       this._bloomFull = new Float32Array(N * 3);
       this._brightFull = new Float32Array(N * 3);
       this._tightFull = new Float32Array(N * 3);
@@ -688,9 +677,9 @@
       this.sparks = [];
       this.fireworks = [];
 
-      this.snowflakes = this._initSnow(110);
-      this.dustMotes = this._initDustMotes(28);
-      this.fireflies = this._initFireflies(14);
+      this.snowflakes = this._initSnow(Math.round(110 * ((this.winBounds.x1 - this.winBounds.x0) / 33)));
+      this.dustMotes = this._initDustMotes(34);
+      this.fireflies = this._initFireflies(18);
     }
 
     paintPix(idx, r, g, b, z, er = 0, eg = 0, eb = 0) {
@@ -705,54 +694,71 @@
       }
     }
 
-    paintRect(x0, y0, x1, y1, r, g, b, z) {
-      const ix0 = Math.max(0, Math.ceil(x0)), ix1 = Math.min(W, Math.ceil(x1));
-      const iy0 = Math.max(0, Math.ceil(y0)), iy1 = Math.min(H, Math.ceil(y1));
-      for (let y = iy0; y < iy1; y++) {
-        for (let x = ix0; x < ix1; x++) {
-          this.paintPix(y * W + x, r, g, b, z);
+    paintWorld(sx, sy, r, g, b, z, er = 0, eg = 0, eb = 0) {
+      const px = sx | 0, py = sy | 0; // unused direct
+      const ix = Math.round(sx + this.ox), iy = Math.round(sy + this.oy);
+      if (ix >= 0 && ix < this.W && iy >= 0 && iy < this.H) {
+        this.paintPix(iy * this.W + ix, r, g, b, z, er, eg, eb);
+      }
+    }
+
+    paintRect(sx0, sy0, sx1, sy1, r, g, b, z) {
+      const ix0 = Math.max(0, Math.ceil(sx0 + this.ox)), ix1 = Math.min(this.W, Math.ceil(sx1 + this.ox));
+      const iy0 = Math.max(0, Math.ceil(sy0 + this.oy)), iy1 = Math.min(this.H, Math.ceil(sy1 + this.oy));
+      for (let py = iy0; py < iy1; py++) {
+        const row = py * this.W;
+        for (let px = ix0; px < ix1; px++) {
+          this.paintPix(row + px, r, g, b, z);
         }
       }
     }
 
-    paintMask(mask, r, g, b, z) {
-      for (let i = 0; i < N; i++) if (mask[i]) this.paintPix(i, r, g, b, z);
+    paintPoly(pts, r, g, b, z) {
+      rasterPoly(pts, this.ox, this.oy, this.W, this.H, (idx) => {
+        this.paintPix(idx, r, g, b, z);
+      });
     }
 
-    dot(cx, cy, r, g, b, z, rad = 0.85) {
+    dot(scx, scy, r, g, b, z, rad = 0.85) {
       const r2 = rad * rad;
-      const ix0 = Math.max(0, Math.floor(cx - rad - 1)), ix1 = Math.min(W - 1, Math.ceil(cx + rad + 1));
-      const iy0 = Math.max(0, Math.floor(cy - rad - 1)), iy1 = Math.min(H - 1, Math.ceil(cy + rad + 1));
-      for (let y = iy0; y <= iy1; y++) {
-        for (let x = ix0; x <= ix1; x++) {
-          const dx = x - cx, dy = y - cy;
-          if (dx * dx + dy * dy <= r2) this.paintPix(y * W + x, r, g, b, z);
+      const bcx = scx + this.ox, bcy = scy + this.oy;
+      const ix0 = Math.max(0, Math.floor(bcx - rad - 1)), ix1 = Math.min(this.W - 1, Math.ceil(bcx + rad + 1));
+      const iy0 = Math.max(0, Math.floor(bcy - rad - 1)), iy1 = Math.min(this.H - 1, Math.ceil(bcy + rad + 1));
+      for (let py = iy0; py <= iy1; py++) {
+        const dy = py - bcy, row = py * this.W;
+        for (let px = ix0; px <= ix1; px++) {
+          const dx = px - bcx;
+          if (dx * dx + dy * dy <= r2) this.paintPix(row + px, r, g, b, z);
         }
       }
     }
 
-    addLight(x, y, col, radius, group, kind = "bulb", orderKey = null, hero = false, power = 1.0) {
-      const phase = (x * 0.37 + y * 0.61) % (Math.PI * 2);
+    addLight(sx, sy, col, radius, group, kind = "bulb", orderKey = null, hero = false, power = 1.0) {
+      const phase = (sx * 0.37 + sy * 0.61) % (Math.PI * 2);
+      const bx = Math.round(sx + this.ox);
+      const by = Math.round(sy + this.oy);
       this.lights.push({
-        x, y,
-        xi: Math.max(0, Math.min(W - 1, Math.round(x))),
-        yi: Math.max(0, Math.min(H - 1, Math.round(y))),
+        x: sx, y: sy,
+        xi: Math.round(sx), yi: Math.round(sy),
+        bx, by,
         col, radius, group, kind, phase,
-        orderKey: orderKey === null ? (y * 0.01 + x * 0.001) : orderKey,
+        orderKey: orderKey === null ? (sy * 0.01 + sx * 0.001) : orderKey,
         hero, power, tOn: 0,
       });
     }
 
     candle(cx, baseY, h, hw, z, group, phase = 0, power = 2.4) {
       const topY = baseY - h;
-      const ix0 = Math.max(0, Math.floor(cx - hw)), ix1 = Math.min(W - 1, Math.ceil(cx + hw + 0.5));
-      const iy0 = Math.max(0, Math.floor(topY)), iy1 = Math.min(H - 1, Math.floor(baseY - 0.01));
-      for (let y = iy0; y <= iy1; y++) {
-        const sy = 0.85 + 0.15 * smooth((y - topY) / Math.max(h, 1));
-        for (let x = ix0; x <= ix1; x++) {
-          if (x >= cx - hw && x < cx + hw + 0.5) {
-            const sh = (0.72 + 0.22 * (1 - Math.abs(x - cx) / Math.max(hw + 0.5, 1))) * sy;
-            this.paintPix(y * W + x, 0.84 * sh, 0.76 * sh, 0.60 * sh, z);
+      const ix0 = Math.max(0, Math.floor(cx - hw + this.ox)), ix1 = Math.min(this.W - 1, Math.ceil(cx + hw + 0.5 + this.ox));
+      const iy0 = Math.max(0, Math.floor(topY + this.oy)), iy1 = Math.min(this.H - 1, Math.floor(baseY - 0.01 + this.oy));
+      for (let py = iy0; py <= iy1; py++) {
+        const syWorld = py - this.oy;
+        const sy = 0.85 + 0.15 * smooth((syWorld - topY) / Math.max(h, 1));
+        for (let px = ix0; px <= ix1; px++) {
+          const sx = px - this.ox;
+          if (sx >= cx - hw && sx < cx + hw + 0.5) {
+            const sh = (0.72 + 0.22 * (1 - Math.abs(sx - cx) / Math.max(hw + 0.5, 1))) * sy;
+            this.paintPix(py * this.W + px, 0.84 * sh, 0.76 * sh, 0.60 * sh, z);
           }
         }
       }
@@ -760,11 +766,13 @@
       this.addLight(cx, topY - 2.3, [1.45, 1.04, 0.38], 22, group, "flame", cx, true, power);
     }
 
-    lantern(x0, y0, x1, y1, z, group, phase = 0) {
-      const cx = 0.5 * (x0 + x1);
-      for (let y = Math.ceil(y0 + 6); y < Math.ceil(y1 - 3); y++) {
-        for (let x = Math.ceil(x0 + 1); x < Math.ceil(x1); x++) {
-          const i = y * W + x;
+    lantern(sx0, sy0, sx1, sy1, z, group, phase = 0) {
+      const cx = 0.5 * (sx0 + sx1);
+      const ix0 = Math.max(0, Math.ceil(sx0 + 1 + this.ox)), ix1 = Math.min(this.W, Math.ceil(sx1 + this.ox));
+      const iy0 = Math.max(0, Math.ceil(sy0 + 6 + this.oy)), iy1 = Math.min(this.H, Math.ceil(sy1 - 3 + this.oy));
+      for (let py = iy0; py < iy1; py++) {
+        for (let px = ix0; px < ix1; px++) {
+          const i = py * this.W + px;
           if (z >= this.dep[i]) {
             this.alb[i * 3] *= 0.68;
             this.alb[i * 3 + 1] *= 0.68;
@@ -773,36 +781,38 @@
           }
         }
       }
-      const ch = Math.max(4.5, (y1 - y0) * 0.42);
-      const hw = Math.max(1.4, (x1 - x0) * 0.15);
-      this.candle(cx, y1 - 3, ch, hw, z + 0.01, group, phase, 4.2);
+      const ch = Math.max(4.5, (sy1 - sy0) * 0.42);
+      const hw = Math.max(1.4, (sx1 - sx0) * 0.15);
+      this.candle(cx, sy1 - 3, ch, hw, z + 0.01, group, phase, 4.2);
 
-      this.paintRect(x0, y0 + 5, x0 + 1.5, y1, 0.06, 0.06, 0.065, z + 0.02);
-      this.paintRect(x1 - 1, y0 + 5, x1 + 0.5, y1, 0.06, 0.06, 0.065, z + 0.02);
-      this.paintRect(cx - 0.5, y0 + 6, cx + 0.5, y1 - 2, 0.06, 0.06, 0.065, z + 0.02);
-      this.paintRect(x0 - 0.5, y1 - 3, x1 + 1, y1, 0.06, 0.06, 0.065, z + 0.02);
-      this.paintRect(x0 - 0.5, y0 + 5, x1 + 1, y0 + 7, 0.06, 0.06, 0.065, z + 0.02);
-      this.paintMask(polyMask([[x0 - 1, y0 + 6], [cx, y0], [x1 + 1.5, y0 + 6]]), 0.06, 0.06, 0.065, z + 0.02);
-      for (let y = Math.max(0, Math.floor(y0 - 4)); y <= Math.min(H - 1, Math.ceil(y0 + 1)); y++) {
-        for (let x = Math.max(0, Math.floor(cx - 4)); x <= Math.min(W - 1, Math.ceil(cx + 4)); x++) {
-          if (Math.abs(Math.hypot(x - cx, y - (y0 - 1.5)) - 2) < 0.85) {
-            this.paintPix(y * W + x, 0.06, 0.06, 0.065, z + 0.02);
+      this.paintRect(sx0, sy0 + 5, sx0 + 1.5, sy1, 0.06, 0.06, 0.065, z + 0.02);
+      this.paintRect(sx1 - 1, sy0 + 5, sx1 + 0.5, sy1, 0.06, 0.06, 0.065, z + 0.02);
+      this.paintRect(cx - 0.5, sy0 + 6, cx + 0.5, sy1 - 2, 0.06, 0.06, 0.065, z + 0.02);
+      this.paintRect(sx0 - 0.5, sy1 - 3, sx1 + 1, sy1, 0.06, 0.06, 0.065, z + 0.02);
+      this.paintRect(sx0 - 0.5, sy0 + 5, sx1 + 1, sy0 + 7, 0.06, 0.06, 0.065, z + 0.02);
+      this.paintPoly([[sx0 - 1, sy0 + 6], [cx, sy0], [sx1 + 1.5, sy0 + 6]], 0.06, 0.06, 0.065, z + 0.02);
+      const rcx = cx + this.ox, rcy = sy0 - 1.5 + this.oy;
+      for (let py = Math.max(0, Math.floor(rcy - 2.5)); py <= Math.min(this.H - 1, Math.ceil(rcy + 2.5)); py++) {
+        for (let px = Math.max(0, Math.floor(rcx - 4)); px <= Math.min(this.W - 1, Math.ceil(rcx + 4)); px++) {
+          if (Math.abs(Math.hypot(px - rcx, py - rcy) - 2) < 0.85) {
+            this.paintPix(py * this.W + px, 0.06, 0.06, 0.065, z + 0.02);
           }
         }
       }
     }
 
     ornament(cx, cy, r, col, z) {
-      const ix0 = Math.max(0, Math.floor(cx - r - 1)), ix1 = Math.min(W - 1, Math.ceil(cx + r + 1));
-      const iy0 = Math.max(0, Math.floor(cy - r - 1)), iy1 = Math.min(H - 1, Math.ceil(cy + r + 1));
-      for (let y = iy0; y <= iy1; y++) {
-        for (let x = ix0; x <= ix1; x++) {
-          const dx = x - cx, dy = y - cy;
+      const bcx = cx + this.ox, bcy = cy + this.oy;
+      const ix0 = Math.max(0, Math.floor(bcx - r - 1)), ix1 = Math.min(this.W - 1, Math.ceil(bcx + r + 1));
+      const iy0 = Math.max(0, Math.floor(bcy - r - 1)), iy1 = Math.min(this.H - 1, Math.ceil(bcy + r + 1));
+      for (let py = iy0; py <= iy1; py++) {
+        for (let px = ix0; px <= ix1; px++) {
+          const dx = px - bcx, dy = py - bcy;
           if (dx * dx + dy * dy <= r * r) {
             const g = 0.56 + 0.52 * Math.max(0, Math.min(1, 1 - Math.hypot(dx + 0.35 * r, dy + 0.35 * r) / (1.4 * r)));
-            this.paintPix(y * W + x, col[0] * g, col[1] * g, col[2] * g, z);
+            this.paintPix(py * this.W + px, col[0] * g, col[1] * g, col[2] * g, z);
             if ((dx + 0.32 * r) ** 2 + (dy + 0.35 * r) ** 2 <= (0.28 * r) ** 2) {
-              this.paintPix(y * W + x, col[0] * 0.4 + 0.75, col[1] * 0.4 + 0.72, col[2] * 0.4 + 0.65, z + 0.005);
+              this.paintPix(py * this.W + px, col[0] * 0.4 + 0.75, col[1] * 0.4 + 0.72, col[2] * 0.4 + 0.65, z + 0.005);
             }
           }
         }
@@ -810,77 +820,138 @@
     }
 
     redBow(cx, cy, s, z) {
-      this.paintMask(polyMask([[cx - 0.6 * s, cy], [cx - 3.2 * s, cy + 5.5 * s], [cx - 1.2 * s, cy + 5.8 * s]]), 0.45, 0.04, 0.05, z);
-      this.paintMask(polyMask([[cx + 0.6 * s, cy], [cx + 3.2 * s, cy + 5.5 * s], [cx + 1.2 * s, cy + 5.8 * s]]), 0.45, 0.04, 0.05, z);
-      this.paintMask(polyMask([[cx, cy], [cx - 4.4 * s, cy - 2.6 * s], [cx - 4.6 * s, cy + 1.7 * s]]), 0.72, 0.07, 0.08, z + 0.005);
-      this.paintMask(polyMask([[cx, cy], [cx + 4.4 * s, cy - 2.6 * s], [cx + 4.6 * s, cy + 1.7 * s]]), 0.72, 0.07, 0.08, z + 0.005);
+      this.paintPoly([[cx - 0.6 * s, cy], [cx - 3.2 * s, cy + 5.5 * s], [cx - 1.2 * s, cy + 5.8 * s]], 0.45, 0.04, 0.05, z);
+      this.paintPoly([[cx + 0.6 * s, cy], [cx + 3.2 * s, cy + 5.5 * s], [cx + 1.2 * s, cy + 5.8 * s]], 0.45, 0.04, 0.05, z);
+      this.paintPoly([[cx, cy], [cx - 4.4 * s, cy - 2.6 * s], [cx - 4.6 * s, cy + 1.7 * s]], 0.72, 0.07, 0.08, z + 0.005);
+      this.paintPoly([[cx, cy], [cx + 4.4 * s, cy - 2.6 * s], [cx + 4.6 * s, cy + 1.7 * s]], 0.72, 0.07, 0.08, z + 0.005);
       this.dot(cx, cy, 0.86, 0.13, 0.13, z + 0.01, 1.45 * s);
     }
 
     _buildWallsAndFloor() {
-      for (let y = 0; y < H; y++) {
-        const wg = 0.96 - 0.08 * smooth((y - 180) / 80);
-        for (let x = 0; x < W; x++) {
-          const i = y * W + x;
-          const m = (0.94 + 0.09 * FBM_PLASTER[i]) * wg;
+      const { W, H, ox, oy, sxMin, sxMax } = this;
+      for (let py = 0; py < H; py++) {
+        const sy = py - oy;
+        const wg = 0.96 - 0.08 * smooth((sy - 180) / 80);
+        for (let px = 0; px < W; px++) {
+          const sx = px - ox;
+          const i = py * W + px;
+          const m = (0.94 + 0.09 * this.fbmPlaster[i]) * wg;
           this.paintPix(i, 0.56 * m, 0.46 * m, 0.34 * m, 0.0);
-          if (y < 9) {
-            const cm = 0.96 + 0.05 * FBM_PLASTER[i];
+          if (py < 9) {
+            const cm = 0.96 + 0.05 * this.fbmPlaster[i];
             this.paintPix(i, 0.62 * cm, 0.54 * cm, 0.43 * cm, 0.1);
           }
-          if (x >= 118 && y >= 6 && y < 14) {
-            const bt = 0.85 + 0.20 * fbm(x * 0.2, y, 2);
+          if ((sx >= 118 || sx < 0) && py >= 6 && py < 14) {
+            const bt = 0.85 + 0.20 * fbm(sx * 0.2, sy, 2);
             this.paintPix(i, 0.32 * bt, 0.18 * bt, 0.10 * bt, 0.15);
-          } else if (x >= 118 && y >= 13 && y < 15) {
+          } else if ((sx >= 118 || sx < 0) && py >= 13 && py < 15) {
             this.paintPix(i, 0.18, 0.10, 0.06, 0.14);
           }
-          if (x >= 120 && y >= 215 && y < 224) this.paintPix(i, 0.24, 0.15, 0.09, 0.08);
-          if (y >= 224) {
-            const sc = x * 0.72 + (y - 224) * 1.08;
+          if ((sx >= 120 || sx < 2) && sy >= 215 && sy < 224) {
+            this.paintPix(i, 0.24, 0.15, 0.09, 0.08);
+          }
+          if (sy >= 224) {
+            const sc = sx * 0.72 + (sy - 224) * 1.08;
             const pidx = Math.floor(sc / 7.5);
-            const sd = sc % 7.5;
-            const cc = (y - 224) - x * 0.42 + hash2(pidx, pidx * 2.3) * 40.0;
+            const sd = ((sc % 7.5) + 7.5) % 7.5;
+            const cc = (sy - 224) - sx * 0.42 + hash2(pidx, pidx * 2.3) * 40.0;
             const pseg = Math.floor(cc / 44.0);
             const jd = ((cc % 44.0) + 44.0) % 44.0;
             const seam = sd < 0.95 || jd < 0.85 ? 0.45 : 1.0;
             const tone = 0.82 + 0.28 * hash2(pidx + 5, pseg + 13);
-            const grain = 0.90 + 0.18 * fbm(sc * 0.14, y * 0.35, 2);
+            const grain = 0.90 + 0.18 * fbm(sc * 0.14, sy * 0.35, 2);
             const f = tone * grain * seam;
             this.paintPix(i, 0.34 * f, 0.20 * f, 0.10 * f, 0.04);
           }
         }
       }
+
+      // Cozy framed winter painting on left plaster wall on tablets / widescreens
+      if (ox >= 46) {
+        const fx0 = Math.max(sxMin + 8, -Math.min(72, Math.round(ox * 0.72)));
+        const fx1 = Math.min(-18, fx0 + 44);
+        if (fx1 - fx0 >= 28) {
+          const fc = 0.5 * (fx0 + fx1);
+          this.paintRect(fx0 - 2, 52, fx1 + 2, 108, 0.22, 0.13, 0.08, 0.11);
+          this.paintRect(fx0 - 1, 53, fx1 + 1, 107, 0.72, 0.56, 0.26, 0.112);
+          for (let py = Math.max(0, 55 + oy); py < Math.min(H, 105 + oy); py++) {
+            const sy = py - oy, ft = (sy - 55) / 50;
+            for (let px = Math.max(0, fx0 + ox); px < Math.min(W, fx1 + ox); px++) {
+              const sx = px - ox, i = py * W + px;
+              let r = 0.14 + 0.16 * ft, g = 0.20 + 0.22 * ft, b = 0.34 + 0.26 * ft;
+              if (sy > 84 + 3 * Math.sin(sx * 0.18)) { r = 0.62; g = 0.68; b = 0.80; }
+              for (const tp of [[fc - 9, 73, 18], [fc + 4, 68, 22], [fc + 14, 77, 15]]) {
+                const tf = (sy - tp[1]) / tp[2];
+                if (tf >= 0 && tf < 1 && Math.abs(sx - tp[0]) < 1 + tf * 6) {
+                  r = 0.06; g = 0.14; b = 0.10;
+                }
+              }
+              this.paintPix(i, r, g, b, 0.115);
+            }
+          }
+          // Brass gallery lamp hood + picture illumination
+          this.paintRect(fc - 6, 47.5, fc + 6, 50.5, 0.54, 0.40, 0.18, 0.125);
+          this.paintRect(fc - 1, 50.5, fc + 1, 53, 0.35, 0.25, 0.12, 0.12);
+          this.addLight(fc, 51, [1.32, 1.04, 0.54], 12, "candles", "bulb", 110, false, 1.15);
+        }
+      }
+
+      // Cozy oak side bookcase & lamp/candle on far right wall on wide tablets / desktops
+      if (sxMax >= 312) {
+        const bx0 = 282, bx1 = Math.min(sxMax - 6, 336);
+        if (bx1 - bx0 >= 32) {
+          this.paintRect(bx0, 128, bx1, 217, 0.22, 0.12, 0.07, 0.16);
+          this.paintRect(bx0 + 2, 134, bx1 - 2, 166, 0.08, 0.05, 0.04, 0.165);
+          this.paintRect(bx0 + 2, 170, bx1 - 2, 206, 0.08, 0.05, 0.04, 0.165);
+          const bookCols = [[0.58, 0.12, 0.14], [0.16, 0.34, 0.22], [0.58, 0.46, 0.18], [0.18, 0.22, 0.44]];
+          for (let k = 0; k < 6; k++) {
+            const xk = bx0 + 4 + k * 6;
+            if (xk + 4 < bx1 - 3) {
+              const c = bookCols[k % bookCols.length];
+              this.paintRect(xk, 144 + (k % 3) * 2, xk + 4.5, 166, c[0], c[1], c[2], 0.17);
+              const c2 = bookCols[(k + 2) % bookCols.length];
+              this.paintRect(xk + 1, 182 + ((k + 1) % 3) * 2, xk + 5.2, 206, c2[0], c2[1], c2[2], 0.17);
+            }
+          }
+          this.candle(bx0 + 13, 128, 12, 2.0, 0.26, "candles", 5.2, 2.3);
+        }
+      }
     }
 
     _buildWindowAndCurtain() {
-      const x0 = 207, x1 = W + 4, y0 = 28, y1 = 178;
-      this.paintRect(x0 - 4, y0 - 4, W, y1 + 4, 0.22, 0.14, 0.09, 0.05);
-      this.paintRect(x0 - 6, y1, W, y1 + 5, 0.29, 0.18, 0.11, 0.075);
+      const { W, H, ox, oy, winBounds } = this;
+      const { x0, x1, y0, y1, rodY } = winBounds;
+      this.paintRect(x0 - 4, y0 - 4, x1 + 4, y1 + 4, 0.22, 0.14, 0.09, 0.05);
+      this.paintRect(x0 - 6, y1, x1 + 6, y1 + 5, 0.29, 0.18, 0.11, 0.075);
 
-      const trees = [[213, 108, 46], [221, 118, 38], [231, 100, 56], [238, 120, 36]];
-      for (let y = y0; y < y1; y++) {
-        const skyT = (y - y0) / (y1 - y0);
-        for (let x = x0; x < W; x++) {
-          const i = y * W + x;
+      const trees = [[213, 108, 46], [221, 118, 38], [231, 100, 56], [239, 116, 40], [248, 106, 50], [255, 122, 34]];
+      const iy0 = Math.max(0, Math.floor(y0 + oy)), iy1 = Math.min(H, Math.ceil(y1 + oy));
+      const ix0 = Math.max(0, Math.floor(x0 + ox)), ix1 = Math.min(W, Math.ceil(x1 + ox));
+      for (let py = iy0; py < iy1; py++) {
+        const sy = py - oy;
+        const skyT = Math.max(0, Math.min(1, (sy - y0) / Math.max(y1 - y0, 1)));
+        for (let px = ix0; px < ix1; px++) {
+          const sx = px - ox;
+          const i = py * W + px;
           this.windowGlass[i] = 1;
           let r = 0.018 * (1 - skyT) + 0.070 * skyT;
           let g = 0.038 * (1 - skyT) + 0.118 * skyT;
           let b = 0.100 * (1 - skyT) + 0.225 * skyT;
-          const tw = Math.exp(-(((x - 224) ** 2 + (y - 58) ** 2) / 1400));
+          const tw = Math.exp(-(((sx - 228) ** 2 + (sy - 58) ** 2) / 1800));
           r += 0.04 * tw; g += 0.065 * tw; b += 0.12 * tw;
-          if (CELL_HASH[i] > 0.990 && y < 115) { r += 0.20; g += 0.25; b += 0.36; }
+          if (this.cellHash[i] > 0.990 && sy < 115) { r += 0.20; g += 0.25; b += 0.36; }
 
           let fg = 0;
-          if (y >= 146 + 4 * Math.sin(x * 0.11)) {
+          if (sy >= 146 + 4 * Math.sin(sx * 0.11)) {
             r = 0.32; g = 0.42; b = 0.56; fg = 1;
           }
           for (const tr of trees) {
-            const f = (y - tr[1]) / tr[2];
+            const f = (sy - tr[1]) / tr[2];
             if (f >= 0 && f < 1) {
               const pw = 1 + 9 * f * (0.72 + 0.28 * ((f * 4.5) % 1));
-              if (Math.abs(x - tr[0]) < pw) {
+              if (Math.abs(sx - tr[0]) < pw) {
                 fg = 1;
-                if (((f * 4.5) % 1) < 0.28 && CELL_HASH[i] > 0.38) {
+                if (((f * 4.5) % 1) < 0.28 && this.cellHash[i] > 0.38) {
                   r = 0.38; g = 0.48; b = 0.64;
                 } else {
                   r = 0.025; g = 0.055; b = 0.065;
@@ -889,11 +960,12 @@
             }
           }
           this.paintPix(i, r, g, b, 0.06, r * 0.72, g * 0.72, b * 0.72);
-          const mul =
-            x < x0 + 2 || (x >= 223 && x < 225) ||
-            (y >= 77 && y < 79) || (y >= 127 && y < 129) ||
-            y < y0 + 2 || y >= y1 - 2;
-          if (mul) {
+          const vMul =
+            sx < x0 + 2 || (sx >= 223 && sx < 225) ||
+            (x1 > 243 && sx >= 240 && sx < 242) || (x1 > 243 && sx >= x1 - 2);
+          const ym = ((128 - sy) % 50 + 50) % 50;
+          const hMul = sy < y0 + 2 || sy >= y1 - 2 || ym < 2;
+          if (vMul || hMul) {
             this.paintPix(i, 0.18, 0.11, 0.075, 0.085);
           } else {
             this.windowPaneOpen[i] = 1;
@@ -902,39 +974,60 @@
         }
       }
 
-      // Curtain rod & pleated linen curtain
-      this.paintRect(173, 12, W, 15, 0.16, 0.11, 0.08, 0.145);
-      for (let y = 14; y < 194; y++) {
-        const cx1 = 210 + 2 * Math.sin(y * 0.05);
-        const cx0 = 177 + 2.5 * Math.sin(y * 0.04 + 1.2);
-        const shy = 0.90 + 0.10 * smooth((194 - y) / 140);
-        for (let x = Math.floor(cx0); x < Math.ceil(cx1) && x < W; x++) {
-          if (x >= cx0 && x < cx1) {
-            const p = (0.76 + 0.20 * Math.sin((x - 177) * 0.72)) * shy;
-            this.paintPix(y * W + x, 0.72 * p, 0.66 * p, 0.57 * p, 0.14);
+      // Curtain rod & pleated linen curtain(s)
+      const hasRightCurtain = this.sxMax >= x1 + 14;
+      const rodRight = hasRightCurtain ? Math.min(this.sxMax, x1 + 36) : this.sxMax;
+      this.paintRect(173, rodY, rodRight, rodY + 3, 0.16, 0.11, 0.08, 0.145);
+      const cStart = Math.max(0, Math.floor(rodY + 2 + oy)), cEnd = Math.min(H, Math.ceil(194 + oy));
+      for (let py = cStart; py < cEnd; py++) {
+        const sy = py - oy;
+        const cx1 = 210 + 2 * Math.sin(sy * 0.05);
+        const cx0 = 177 + 2.5 * Math.sin(sy * 0.04 + 1.2);
+        const shy = 0.90 + 0.10 * smooth((194 - sy) / 140);
+        for (let px = Math.max(0, Math.floor(cx0 + ox)); px < Math.min(W, Math.ceil(cx1 + ox)); px++) {
+          const sx = px - ox;
+          if (sx >= cx0 && sx < cx1) {
+            const p = (0.76 + 0.20 * Math.sin((sx - 177) * 0.72)) * shy;
+            this.paintPix(py * W + px, 0.72 * p, 0.66 * p, 0.57 * p, 0.14);
+          }
+        }
+        if (hasRightCurtain) {
+          const rc0 = (x1 - 3) + 2 * Math.sin(sy * 0.05 + 0.8);
+          const rc1 = (x1 + 30) + 2.5 * Math.sin(sy * 0.04 + 2.0);
+          for (let px = Math.max(0, Math.floor(rc0 + ox)); px < Math.min(W, Math.ceil(rc1 + ox)); px++) {
+            const sx = px - ox;
+            if (sx >= rc0 && sx < rc1) {
+              const p = (0.76 + 0.20 * Math.sin((sx - rc0) * 0.72)) * shy;
+              this.paintPix(py * W + px, 0.72 * p, 0.66 * p, 0.57 * p, 0.14);
+            }
           }
         }
       }
     }
 
     _buildFireplace() {
-      for (let y = 0; y < 208; y++) {
-        for (let x = 0; x < 130; x++) {
-          const re = 123 + 3 * Math.sin(y * 0.23) + 2.5 * (fbm(x * 0.35, y * 0.28, 2) - 0.5);
-          if (x < re) {
-            const i = y * W + x;
-            const sx = x / 15.5, sy = y / 10.0;
-            const stag = (Math.floor(sy) % 2) === 1 ? 0.45 : 0.0;
-            const cxi = Math.floor(sx + stag), cyi = Math.floor(sy);
-            const px = sx + stag + 0.17 * (FBM_MED[i] - 0.5);
-            const py = sy + 0.17 * (FBM_PLASTER[i] - 0.5);
+      const { W, H, ox, oy } = this;
+      const pyEnd = Math.min(H, oy + 208);
+      for (let py = 0; py < pyEnd; py++) {
+        const sy = py - oy;
+        for (let px = 0; px < Math.min(W, ox + 130); px++) {
+          const sx = px - ox;
+          const re = 123 + 3 * Math.sin(sy * 0.23) + 2.5 * (fbm(sx * 0.35, sy * 0.28, 2) - 0.5);
+          const le = -16 + 2.2 * Math.sin(sy * 0.19);
+          if (sx < re && sx > le) {
+            const i = py * W + px;
+            const stx = sx / 15.5, sty = sy / 10.0;
+            const stag = (((Math.floor(sty) % 2) + 2) % 2) === 1 ? 0.45 : 0.0;
+            const cxi = Math.floor(stx + stag), cyi = Math.floor(sty);
+            const psx = stx + stag + 0.17 * (this.fbmMed[i] - 0.5);
+            const psy = sty + 0.17 * (this.fbmPlaster[i] - 0.5);
             let bd = 999, sd = 999, bid = 0;
             for (let dy = -1; dy <= 1; dy++) {
               for (let dx = -1; dx <= 1; dx++) {
                 const nx = cxi + dx, ny = cyi + dy;
                 const jx = nx + 0.22 + 0.56 * hash2(nx + 3.1, ny + 7.7);
                 const jy = ny + 0.22 + 0.56 * hash2(nx + 13.4, ny + 2.9);
-                const d2 = (px - jx) ** 2 + (py - jy) ** 2;
+                const d2 = (psx - jx) ** 2 + (psy - jy) ** 2;
                 if (d2 < bd) {
                   sd = bd; bd = d2; bid = hash2(nx + 19.3, ny + 41.7);
                 } else if (d2 < sd) sd = d2;
@@ -944,7 +1037,7 @@
               this.paintPix(i, 0.13, 0.10, 0.08, 0.12);
             } else {
               const st = 0.76 + 0.42 * bid;
-              const gr = 0.88 + 0.22 * FBM_FINE[i];
+              const gr = 0.88 + 0.22 * this.fbmFine[i];
               const wm = 0.90 + 0.18 * hash2(bid * 50, bid * 17);
               this.paintPix(i, 0.42 * st * wm * gr, 0.36 * st * gr, 0.30 * st * gr, 0.12);
             }
@@ -953,17 +1046,21 @@
       }
 
       // Brick firebox interior
-      for (let y = 132; y < 207; y++) {
-        const br = Math.floor(y / 5);
-        for (let x = 22; x < 96; x++) {
-          const i = y * W + x;
+      for (let sy = 132; sy < 207; sy++) {
+        const py = sy + oy;
+        if (py < 0 || py >= H) continue;
+        const br = Math.floor(sy / 5);
+        for (let sx = 22; sx < 96; sx++) {
+          const px = sx + ox;
+          if (px < 0 || px >= W) continue;
+          const i = py * W + px;
           this.fireboxInterior[i] = 1;
-          const bx = (x + (br % 2) * 5) % 10;
-          if ((y % 5) < 0.85 || bx < 0.85) {
+          const bx = (sx + (br % 2) * 5) % 10;
+          if ((sy % 5) < 0.85 || bx < 0.85) {
             this.paintPix(i, 0.05, 0.035, 0.035, 0.13);
           } else {
-            const bv = 0.76 + 0.34 * hash2(br, Math.floor((x + (br % 2) * 5) / 10));
-            const soot = (0.32 + 0.54 * smooth((y - 130) / 76)) * (0.68 + 0.32 * (1 - Math.abs(x - 59) / 40));
+            const bv = 0.76 + 0.34 * hash2(br, Math.floor((sx + (br % 2) * 5) / 10));
+            const soot = (0.32 + 0.54 * smooth((sy - 130) / 76)) * (0.68 + 0.32 * (1 - Math.abs(sx - 59) / 40));
             const f = bv * soot;
             this.paintPix(i, 0.26 * f, 0.12 * f, 0.08 * f, 0.13);
           }
@@ -976,102 +1073,126 @@
         [[52, 203], [54, 193], [86, 195], [84, 204]],
         [[40, 204], [44, 197], [78, 198], [76, 205]],
       ]) {
-        const m = polyMask(pts);
-        for (let i = 0; i < N; i++) {
-          if (m[i]) {
-            const bk = 0.74 + 0.34 * FBM_FINE[i];
-            this.paintPix(i, 0.16 * bk, 0.09 * bk, 0.05 * bk, 0.16);
-          }
-        }
+        rasterPoly(pts, ox, oy, W, H, (i) => {
+          const bk = 0.74 + 0.34 * this.fbmFine[i];
+          this.paintPix(i, 0.16 * bk, 0.09 * bk, 0.05 * bk, 0.16);
+        });
       }
       this.paintRect(32, 201, 86, 203, 0.06, 0.06, 0.07, 0.17);
       for (const gx of [36, 48, 70, 80]) this.paintRect(gx, 196, gx + 2, 207, 0.06, 0.06, 0.07, 0.17);
 
       // Fieldstone hearth & walnut mantel
-      for (let y = 207; y < 224; y++) {
-        for (let x = 15; x < 137; x++) {
-          const i = y * W + x;
-          const hsx = x / 11, hsy = y / 6;
-          if (((hsx + (Math.floor(hsy) % 2) * 0.5) % 1) < 0.10 || (hsy % 1) < 0.14) {
+      for (let sy = 207; sy < 224; sy++) {
+        const py = sy + oy;
+        if (py < 0 || py >= H) continue;
+        for (let sx = Math.max(-14, this.sxMin); sx < 137; sx++) {
+          const px = sx + ox;
+          if (px < 0 || px >= W) continue;
+          const i = py * W + px;
+          const hsx = sx / 11, hsy = sy / 6;
+          if (((((hsx + (Math.floor(hsy) % 2) * 0.5) % 1) + 1) % 1) < 0.10 || (hsy % 1) < 0.14) {
             this.paintPix(i, 0.13, 0.10, 0.08, 0.20);
           } else {
-            const f = (0.80 + 0.32 * hash2(Math.floor(hsx), Math.floor(hsy))) * (0.90 + 0.16 * FBM_FINE[i]) * (y >= 219 ? 0.72 : 1.0);
+            const f = (0.80 + 0.32 * hash2(Math.floor(hsx), Math.floor(hsy))) * (0.90 + 0.16 * this.fbmFine[i]) * (sy >= 219 ? 0.72 : 1.0);
             this.paintPix(i, 0.40 * f, 0.33 * f, 0.27 * f, 0.20);
           }
         }
       }
-      const brL = polyMask([[8, 116], [20, 116], [17, 127], [8, 123]]);
-      const brR = polyMask([[104, 116], [116, 116], [116, 123], [107, 127]]);
-      for (let y = 104; y < 128; y++) {
-        for (let x = 0; x < 128; x++) {
-          const i = y * W + x;
-          const mg = 0.88 + 0.20 * fbm(x * 0.16, y * 0.65, 2);
-          if (y < 111) this.paintPix(i, 0.29 * mg, 0.15 * mg, 0.08 * mg, 0.22);
-          else if ((y < 116 && x < 125) || brL[i] || brR[i]) {
-            this.paintPix(i, 0.232 * mg, 0.12 * mg, 0.064 * mg, 0.215);
+      const mLeft = Math.max(this.sxMin, -14);
+      const mantelRect = (x0, y0, x1, y1, f) => {
+        for (let py = Math.max(0, y0 + oy); py < Math.min(H, y1 + oy); py++) {
+          const sy = py - oy;
+          for (let px = Math.max(0, x0 + ox); px < Math.min(W, x1 + ox); px++) {
+            const sx = px - ox, i = py * W + px;
+            const mg = 0.88 + 0.20 * fbm(sx * 0.16, sy * 0.65, 2);
+            this.paintPix(i, 0.29 * f * mg, 0.15 * f * mg, 0.08 * f * mg, 0.215 + (f > 0.9 ? 0.005 : 0));
           }
         }
+      };
+      mantelRect(mLeft, 104, 128, 111, 1.0);
+      mantelRect(mLeft, 111, 125, 116, 0.8);
+      for (const bPts of [[[8, 116], [20, 116], [17, 127], [8, 123]], [[104, 116], [116, 116], [116, 123], [107, 127]]]) {
+        rasterPoly(bPts, ox, oy, W, H, (i, sx, sy) => {
+          const mg = 0.88 + 0.20 * fbm(sx * 0.16, sy * 0.65, 2);
+          this.paintPix(i, 0.232 * mg, 0.12 * mg, 0.064 * mg, 0.215);
+        });
       }
     }
 
     _buildFurnitureAndRug() {
-      for (let y = 229; y < H; y++) {
-        for (let x = 0; x < W; x++) {
-          const rad = Math.hypot((x - 156) / 116, (y - 294) / 64);
+      const { W, H, ox, oy, sxMin, sxMax, syMax } = this;
+      const bottomExtra = Math.max(0, syMax - CORE_H);
+      const rugRx = 116 + Math.max(0, (sxMax - CORE_W) * 0.26);
+      const rugRy = 64 + Math.max(0, bottomExtra * 0.56);
+      const rugCy = 230 + rugRy;
+
+      for (let py = Math.max(0, 229 + oy); py < H; py++) {
+        const sy = py - oy;
+        for (let px = 0; px < W; px++) {
+          const sx = px - ox;
+          const rad = Math.hypot((sx - 156) / rugRx, (sy - rugCy) / rugRy);
           if (rad <= 1.0) {
-            const i = y * W + x;
+            const i = py * W + px;
             if (rad >= 0.945) {
-              const f = 0.90 + 0.15 * (CELL_HASH[i] - 0.5);
+              const f = 0.90 + 0.15 * (this.cellHash[i] - 0.5);
               this.paintPix(i, 0.24 * f, 0.19 * f, 0.14 * f, 0.09);
             } else {
-              const mel = 0.80 + 0.24 * FBM_FINE[i] + 0.10 * (CELL_HASH[i] - 0.5);
+              const mel = 0.80 + 0.24 * this.fbmFine[i] + 0.10 * (this.cellHash[i] - 0.5);
               this.paintPix(i, 0.38 * mel, 0.32 * mel, 0.26 * mel, 0.09);
             }
           }
         }
       }
-      for (let y = 211; y < 270; y++) {
-        const fy = Math.min(1, Math.max(0, (y - 208) / 58));
-        for (let x = 0; x < 34; x++) {
-          const i = y * W + x;
-          const pe = 17 + 10.5 * Math.sin(fy * Math.PI * 0.78) + 2.2 * (FBM_MED[i] - 0.5);
-          if (x < pe) {
-            const f = (0.76 + 0.28 * FBM_FINE[i] + 0.16 * (CELL_HASH[i] - 0.5)) * (0.58 + 0.40 * smooth((pe - x) / 10));
+
+      // Curved wingback tweed armchair on left (smooth contoured silhouette on wide/tablet views)
+      const chairTop = 186;
+      const chairBot = Math.min(syMax, 286 + bottomExtra);
+      const chairLeft = Math.max(sxMin, -40);
+      for (let py = Math.max(0, chairTop + oy); py < Math.min(H, chairBot + oy); py++) {
+        const sy = py - oy;
+        const fy = Math.min(1, Math.max(0, (sy - 208) / 58));
+        for (let px = Math.max(0, chairLeft + ox); px < Math.min(W, 34 + ox); px++) {
+          const sx = px - ox;
+          const i = py * W + px;
+          const pe = 17 + 10.5 * Math.sin(fy * Math.PI * 0.78) + 2.2 * (this.fbmMed[i] - 0.5);
+          const wingTop = sx < -4 ? (190 + Math.min(20, ((sx + 20) / 14) ** 2 * 10)) : (208 + 3 * Math.max(0, sx / 16));
+          if (sx < pe && sy >= wingTop && sy <= 284 + Math.min(bottomExtra, 36)) {
+            const f = (0.76 + 0.28 * this.fbmFine[i] + 0.16 * (this.cellHash[i] - 0.5)) * (0.58 + 0.40 * smooth((pe - sx) / 10));
             this.paintPix(i, 0.24 * f, 0.20 * f, 0.17 * f, 0.26);
           }
         }
       }
-      const pm = polyMask([[0, 255], [30, 260], [45, 290], [0, 290]]);
-      for (let y = 255; y < H; y++) {
-        for (let x = 0; x < 46; x++) {
-          const i = y * W + x;
-          if (pm[i]) {
-            const u = (x * 0.72 + y * 0.68) % 13;
-            const v = (-x * 0.68 + y * 0.72 + 300) % 13;
-            const sr = u < 5.5 || v < 5.5;
-            const sg = (u >= 7.5 && u < 11) || (v >= 7.5 && v < 11);
-            const gt = Math.abs(u - 6.5) < 0.65 || Math.abs(v - 6.5) < 0.65;
-            let cr = 0.06, cg = 0.15, cb = 0.08;
-            if (sr && sg) { cr = 0.18; cg = 0.08; cb = 0.06; }
-            else if (sr) { cr = 0.42; cg = 0.06; cb = 0.07; }
-            if (gt) { cr = 0.55; cg = 0.42; cb = 0.16; }
-            const sh = 0.68 + 0.24 * smooth((46 - x) / 46);
-            this.paintPix(i, cr * sh, cg * sh, cb * sh, 0.45);
-          }
-        }
-      }
+
+      const throwBot = Math.min(syMax, 315 + Math.min(bottomExtra, 48));
+      const pLeft = Math.max(sxMin, -28);
+      rasterPoly([[pLeft, 252], [30, 260], [45, throwBot], [pLeft, throwBot]], ox, oy, W, H, (i, sx, sy) => {
+        const u = (((sx * 0.72 + sy * 0.68) % 13) + 13) % 13;
+        const v = (((-sx * 0.68 + sy * 0.72 + 300) % 13) + 13) % 13;
+        const sr = u < 5.5 || v < 5.5;
+        const sg = (u >= 7.5 && u < 11) || (v >= 7.5 && v < 11);
+        const gt = Math.abs(u - 6.5) < 0.65 || Math.abs(v - 6.5) < 0.65;
+        let cr = 0.06, cg = 0.15, cb = 0.08;
+        if (sr && sg) { cr = 0.18; cg = 0.08; cb = 0.06; }
+        else if (sr) { cr = 0.42; cg = 0.06; cb = 0.07; }
+        if (gt) { cr = 0.55; cg = 0.42; cb = 0.16; }
+        const sh = 0.68 + 0.24 * smooth((46 - sx) / 56);
+        this.paintPix(i, cr * sh, cg * sh, cb * sh, 0.45);
+      });
     }
 
     _buildWreath() {
+      const { W, H, ox, oy } = this;
       const cx = 60, cy = 47;
-      for (let y = 10; y < 86; y++) {
-        for (let x = 22; x < 98; x++) {
-          const r = Math.hypot(x - cx, y - cy);
-          const ang = Math.atan2(y - cy, x - cx);
+      for (let py = Math.max(0, 10 + oy); py < Math.min(H, 86 + oy); py++) {
+        const sy = py - oy;
+        for (let px = Math.max(0, 22 + ox); px < Math.min(W, 98 + ox); px++) {
+          const sx = px - ox;
+          const r = Math.hypot(sx - cx, sy - cy);
+          const ang = Math.atan2(sy - cy, sx - cx);
           const edge = 3.5 * (fbm(Math.cos(ang) * 4 + 9, Math.sin(ang) * 4 + 9, 3) - 0.5);
           if (r > 13 + edge && r < 31 + edge * 1.4) {
-            const i = y * W + x;
-            const sf = smooth((FBM_FINE[i] - 0.25) / 0.48);
+            const i = py * W + px;
+            const sf = smooth((this.fbmFine[i] - 0.25) / 0.48);
             const sh = 0.72 + 0.30 * smooth((r - 13) / 8);
             this.paintPix(i, (0.04 + 0.10 * sf) * sh, (0.14 + 0.20 * sf) * sh, (0.065 + 0.09 * sf) * sh, 0.20);
           }
@@ -1088,10 +1209,10 @@
         const a = i * (2 * Math.PI / 7) + 0.55;
         this.dot(cx + 21 * Math.cos(a), cy + 21 * Math.sin(a), 0.32, 0.18, 0.09, 0.208, 2.1);
       }
-      this.paintMask(polyMask([[59, 19], [53, 55], [57, 56], [61, 20]]), 0.55, 0.045, 0.055, 0.215);
-      this.paintMask(polyMask([[61, 19], [67, 55], [63, 56], [59, 20]]), 0.55, 0.045, 0.055, 0.215);
-      this.paintMask(polyMask([[60, 17], [47, 10], [44, 21], [59, 20]]), 0.70, 0.065, 0.075, 0.222);
-      this.paintMask(polyMask([[60, 17], [73, 10], [76, 21], [61, 20]]), 0.70, 0.065, 0.075, 0.222);
+      this.paintPoly([[59, 19], [53, 55], [57, 56], [61, 20]], 0.55, 0.045, 0.055, 0.215);
+      this.paintPoly([[61, 19], [67, 55], [63, 56], [59, 20]], 0.55, 0.045, 0.055, 0.215);
+      this.paintPoly([[60, 17], [47, 10], [44, 21], [59, 20]], 0.70, 0.065, 0.075, 0.222);
+      this.paintPoly([[60, 17], [73, 10], [76, 21], [61, 20]], 0.70, 0.065, 0.075, 0.222);
       this.dot(60, 17.5, 0.84, 0.11, 0.11, 0.226, 4.0);
       for (let i = 0; i < 40; i++) {
         const ta = i * (2 * Math.PI / 40) - Math.PI / 2;
@@ -1101,17 +1222,21 @@
     }
 
     _buildGarlandAndStockings() {
-      for (let y = 98; y < 144; y++) {
-        const spillX = 128 + 3 * Math.sin(y * 0.22);
-        const spillW = 6.5 - 0.12 * Math.max(y - 110, 0);
-        for (let x = 0; x < 140; x++) {
-          const i = y * W + x;
-          const top = 103.5 + 2 * Math.sin(x * 0.21) - 1.5 * (FBM_FINE[i] - 0.5);
-          const bot = 117.5 + 3 * Math.sin(x * 0.13 + 1) + 2.0 * (FBM_FINE[i] - 0.5);
-          const main = x < 134 && y >= top && y <= bot;
-          const spill = y >= 106 && y < 142 && Math.abs(x - spillX) < spillW + 1.5 * (FBM_FINE[i] - 0.5);
+      const { W, H, ox, oy, sxMin } = this;
+      const gStart = Math.max(sxMin, -12);
+      for (let py = Math.max(0, 98 + oy); py < Math.min(H, 144 + oy); py++) {
+        const sy = py - oy;
+        const spillX = 128 + 3 * Math.sin(sy * 0.22);
+        const spillW = 6.5 - 0.12 * Math.max(sy - 110, 0);
+        for (let px = Math.max(0, gStart + ox); px < Math.min(W, 140 + ox); px++) {
+          const sx = px - ox;
+          const i = py * W + px;
+          const top = 103.5 + 2 * Math.sin(sx * 0.21) - 1.5 * (this.fbmFine[i] - 0.5);
+          const bot = 117.5 + 3 * Math.sin(sx * 0.13 + 1) + 2.0 * (this.fbmFine[i] - 0.5);
+          const main = sx < 134 && sy >= top && sy <= bot;
+          const spill = sy >= 106 && sy < 142 && Math.abs(sx - spillX) < spillW + 1.5 * (this.fbmFine[i] - 0.5);
           if (main || spill) {
-            const sf = smooth((FBM_FINE[i] - 0.25) / 0.5);
+            const sf = smooth((this.fbmFine[i] - 0.25) / 0.5);
             this.paintPix(i, 0.035 + 0.09 * sf, 0.13 + 0.19 * sf, 0.06 + 0.08 * sf, 0.28);
           }
         }
@@ -1181,7 +1306,7 @@
           }
         }
       }
-      return { x0: anchorX - 19, y0: anchorY - 4, pw, ph, pin: [4, 19], col, alpha, phase, z: 0.255 };
+      return { x0: anchorX - 19 + this.ox, y0: anchorY - 4 + this.oy, pw, ph, pin: [4, 19], col, alpha, phase, z: 0.255 };
     }
 
     _buildLanternsAndCandles() {
@@ -1191,29 +1316,32 @@
       this.candle(35, 104, 22, 2.2, 0.28, "candles", 0.8, 3.2);
       this.candle(43, 104, 15, 2.0, 0.28, "candles", 2.4, 2.6);
 
-      this.paintMask(polyMask([[76, 98], [85, 96], [87, 104], [84, 104], [83, 100], [79, 100], [78, 104], [75, 104]]), 0.58, 0.44, 0.30, 0.276);
-      this.paintMask(polyMask([[84, 96], [86, 89], [89, 89], [86, 97]]), 0.58, 0.44, 0.30, 0.276);
-      this.paintMask(polyMask([[94, 104], [99, 82], [104, 104]]), 0.28, 0.21, 0.10, 0.275);
+      this.paintPoly([[76, 98], [85, 96], [87, 104], [84, 104], [83, 100], [79, 100], [78, 104], [75, 104]], 0.58, 0.44, 0.30, 0.276);
+      this.paintPoly([[84, 96], [86, 89], [89, 89], [86, 97]], 0.58, 0.44, 0.30, 0.276);
+      this.paintPoly([[94, 104], [99, 82], [104, 104]], 0.28, 0.21, 0.10, 0.275);
       const conePts = [[99, 84], [97, 90], [101, 91], [96, 97], [100, 96], [102, 101]];
       conePts.forEach((p, k) => this.addLight(p[0], p[1], [1.25, 0.96, 0.42], 7, "candles", "bulb", 90 + k, false, 0.85));
       this.candle(178, 223, 7.5, 1.5, 0.35, "candles", 4.1, 2.0);
     }
 
     _buildMainTreeAndPresents() {
+      const { W, H, ox, oy } = this;
       const cx = 172, top = 44, base = 197, tiers = 7;
       this.paintRect(167, 194, 177, 211, 0.20, 0.11, 0.06, 0.16);
-      for (let y = top; y < base; y++) {
-        const f = (y - top) / (base - top);
+      for (let py = Math.max(0, top + oy); py < Math.min(H, base + oy); py++) {
+        const sy = py - oy;
+        const f = (sy - top) / (base - top);
         const frac = (f * tiers) % 1;
         const scalFac = smooth((frac - 0.55) / 0.45);
-        for (let x = 104; x < W; x++) {
-          const i = y * W + x;
-          const hw = (3 + 55 * (f ** 0.9)) * (0.80 + 0.20 * frac) + 6 * (FBM_MED[i] - 0.5) + 3 * (CELL_HASH[i] - 0.5);
-          const dx = Math.abs(x - cx);
+        for (let px = Math.max(0, 104 + ox); px < Math.min(W, 240 + ox); px++) {
+          const sx = px - ox;
+          const i = py * W + px;
+          const hw = (3 + 55 * (f ** 0.9)) * (0.80 + 0.20 * frac) + 6 * (this.fbmMed[i] - 0.5) + 3 * (this.cellHash[i] - 0.5);
+          const dx = Math.abs(sx - cx);
           const scal = 1.8 * Math.sin(dx * 0.85 + Math.floor(f * tiers) * 1.9) * scalFac;
           if (dx < hw + scal) {
             const rnd = Math.min(1, Math.max(0, dx / Math.max(hw, 1)));
-            const sf = smooth((FBM_FINE[i] - 0.22) / 0.52);
+            const sf = smooth((this.fbmFine[i] - 0.22) / 0.52);
             const tsh = 0.70 + 0.32 * frac - 0.14 * rnd;
             this.paintPix(i, (0.020 + 0.065 * sf) * tsh, (0.088 + 0.165 * sf) * tsh, (0.042 + 0.070 * sf) * tsh, 0.25 - 0.08 * rnd);
           }
@@ -1233,12 +1361,16 @@
         [196, 122, 1.0], [142, 146, 1.1], [166, 152, 1.05], [195, 149, 1.05], [156, 178, 1.1], [186, 177, 1.1],
       ]) this.redBow(b[0], b[1], b[2], 0.262);
       for (const s of [[166, 76], [181, 102], [160, 134], [188, 162], [138, 172], [206, 168]]) {
-        for (let y = s[1] - 3; y <= s[1] + 3; y++) {
-          for (let x = s[0] - 3; x <= s[0] + 3; x++) {
-            const dx = x - s[0], dy = y - s[1];
+        for (let sy = s[1] - 3; sy <= s[1] + 3; sy++) {
+          const py = sy + oy;
+          if (py < 0 || py >= H) continue;
+          for (let sx = s[0] - 3; sx <= s[0] + 3; sx++) {
+            const px = sx + ox;
+            if (px < 0 || px >= W) continue;
+            const dx = sx - s[0], dy = sy - s[1];
             if ((Math.abs(dx) < 0.7 && Math.abs(dy) < 3) || (Math.abs(dy) < 0.7 && Math.abs(dx) < 3) ||
               ((Math.abs(dx - dy) < 0.75 || Math.abs(dx + dy) < 0.75) && Math.hypot(dx, dy) < 2.6)) {
-              this.paintPix(y * W + x, 0.86, 0.82, 0.74, 0.261);
+              this.paintPix(py * W + px, 0.86, 0.82, 0.74, 0.261);
             }
           }
         }
@@ -1270,8 +1402,10 @@
         const rr = i % 2 === 0 ? 8.4 : 3.6;
         sPts.push([scx + rr * Math.cos(a), scy + rr * Math.sin(a)]);
       }
-      this.starMask = polyMask(sPts);
-      this.paintMask(this.starMask, 0.95, 0.78, 0.24, 0.27);
+      rasterPoly(sPts, ox, oy, W, H, (idx) => {
+        this.starMask[idx] = 1;
+        this.paintPix(idx, 0.95, 0.78, 0.24, 0.27);
+      });
       this.addLight(scx, scy, [1.90, 1.48, 0.62], 32, "the star", "star", 0, true, 3.8);
 
       // Presents
@@ -1285,10 +1419,13 @@
     }
 
     _giftBox(x0, y0, x1, y1, bc, rc, z) {
-      for (let y = y0; y < y1; y++) {
-        for (let x = x0; x < x1; x++) {
-          const sh = 0.86 + 0.16 * smooth((y1 - y) / Math.max(y1 - y0, 1)) - 0.10 * smooth((x - x0) / Math.max(x1 - x0, 1));
-          this.paintPix(y * W + x, bc[0] * sh, bc[1] * sh, bc[2] * sh, z);
+      const { W, H, ox, oy } = this;
+      for (let py = Math.max(0, y0 + oy); py < Math.min(H, y1 + oy); py++) {
+        const sy = py - oy;
+        for (let px = Math.max(0, x0 + ox); px < Math.min(W, x1 + ox); px++) {
+          const sx = px - ox;
+          const sh = 0.86 + 0.16 * smooth((y1 - sy) / Math.max(y1 - y0, 1)) - 0.10 * smooth((sx - x0) / Math.max(x1 - x0, 1));
+          this.paintPix(py * W + px, bc[0] * sh, bc[1] * sh, bc[2] * sh, z);
         }
       }
       this.paintRect(x0, y0 + 3, x1, y0 + 4.5, bc[0] * 0.56, bc[1] * 0.56, bc[2] * 0.56, z + 0.002);
@@ -1300,14 +1437,17 @@
     }
 
     _buildLittleTree() {
+      const { W, H, ox, oy } = this;
       const cx = 12, top = 154, base = 210;
-      for (let y = top; y < base; y++) {
-        const f = (y - top) / (base - top);
-        for (let x = 0; x < 30; x++) {
-          const i = y * W + x;
-          const hw = 1 + 14.5 * f * (0.80 + 0.20 * ((f * 5) % 1)) + 2.6 * (FBM_MED[i] - 0.5);
-          if (Math.abs(x - cx) < hw) {
-            const sf = smooth((FBM_FINE[i] - 0.25) / 0.5);
+      for (let py = Math.max(0, top + oy); py < Math.min(H, base + oy); py++) {
+        const sy = py - oy;
+        const f = (sy - top) / (base - top);
+        for (let px = Math.max(0, -6 + ox); px < Math.min(W, 30 + ox); px++) {
+          const sx = px - ox;
+          const i = py * W + px;
+          const hw = 1 + 14.5 * f * (0.80 + 0.20 * ((f * 5) % 1)) + 2.6 * (this.fbmMed[i] - 0.5);
+          if (Math.abs(sx - cx) < hw) {
+            const sf = smooth((this.fbmFine[i] - 0.25) / 0.5);
             this.paintPix(i, 0.022 + 0.075 * sf, 0.095 + 0.18 * sf, 0.045 + 0.075 * sf, 0.30);
           }
         }
@@ -1322,27 +1462,38 @@
     }
 
     _buildFestiveLights() {
-      const xs = [118, 146, 174, 202, 230, 246];
+      const { sxMin, sxMax, syMin, winBounds } = this;
+      const topFestY = syMin + 14;
+      const startX = Math.min(118, sxMin + 4);
+      const endX = Math.max(246, sxMax - 4);
       let rIdx = 0;
-      for (let p = 0; p < xs.length - 1; p++) {
-        const a = xs[p], b = xs[p + 1];
-        for (let k = 0; k < 11; k++) {
-          const u = (k + 0.5) / 11;
-          const lx = a + (b - a) * u, ly = 14 + 7.4 * Math.sin(u * Math.PI);
-          if (lx < W) {
+      for (let a = startX; a < endX; a += 28) {
+        const b = Math.min(endX, a + 28);
+        const nb = Math.max(4, Math.round(((b - a) / 28) * 11));
+        for (let k = 0; k < nb; k++) {
+          const u = (k + 0.5) / nb;
+          const lx = a + (b - a) * u;
+          const isLeftWall = lx < 118;
+          const baseY = isLeftWall ? syMin + 14 : topFestY;
+          const ly = baseY + 7.4 * Math.sin(u * Math.PI);
+          if (lx >= sxMin && lx < sxMax && (lx >= 118 || syMin < -16)) {
             this.dot(lx, ly - 0.8, 0.10, 0.08, 0.07, 0.24, 0.65);
             this.addLight(lx, ly, k % 2 === 0 ? [1.24, 0.22, 0.12] : [1.28, 0.88, 0.38], 10.5, "red lights", "bulb", rIdx++, false, 0.75);
           }
         }
       }
+
+      const strandY0 = Math.min(13, winBounds.rodY + 1);
       const strands = [[211, 96], [217, 124], [223, 104], [230, 130], [236, 98]];
+      if (winBounds.x1 > 243) strands.push([244, 118], [251, 98]);
       let sIdx = 0;
       strands.forEach((st, k) => {
+        if (st[0] >= winBounds.x1 - 1) return;
         const endY = Math.min(172, 13 + st[1]);
-        for (let yw = 14; yw < endY; yw += 0.7) {
+        for (let yw = strandY0; yw < endY; yw += 0.7) {
           this.dot(st[0] + 0.6 * Math.sin(yw * 0.07 + k), yw, 0.28, 0.25, 0.18, 0.145, 0.55);
         }
-        for (let yb = 26; yb < endY - 6; yb += 15) {
+        for (let yb = strandY0 + 12; yb < endY - 6; yb += 15) {
           this.addLight(st[0] + 0.6 * Math.sin(yb * 0.07 + k), yb, [1.26, 1.02, 0.46], 9, "hanging stars", "bulb", sIdx++, false, 0.70);
         }
         const tipX = st[0] + 0.6 * Math.sin(endY * 0.07 + k);
@@ -1352,43 +1503,60 @@
           const rr = i % 2 === 0 ? 2.9 : 1.2;
           tp.push([tipX + rr * Math.cos(ang), endY + rr * Math.sin(ang)]);
         }
-        this.paintMask(polyMask(tp), 0.92, 0.75, 0.26, 0.15);
+        this.paintPoly(tp, 0.92, 0.75, 0.26, 0.15);
         this.addLight(tipX, endY, [1.48, 1.18, 0.50], 13, "hanging stars", "star", sIdx++, true, 1.10);
       });
     }
 
     _buildSleepingCatAndMug() {
+      const { W, H, ox, oy } = this;
       this.paintRect(101, 205, 107, 212, 0.72, 0.10, 0.11, 0.34);
       this.paintRect(101, 204, 107, 205.5, 0.94, 0.90, 0.84, 0.345);
-      for (let y = 206; y <= 211; y++) {
-        for (let x = 107; x <= 110; x++) {
-          if (Math.abs(Math.hypot(x - 107.2, y - 208.5) - 1.8) < 0.75 && x >= 106.5) {
-            this.paintPix(y * W + x, 0.82, 0.18, 0.16, 0.335);
+      for (let sy = 206; sy <= 211; sy++) {
+        const py = sy + oy;
+        if (py < 0 || py >= H) continue;
+        for (let sx = 107; sx <= 110; sx++) {
+          const px = sx + ox;
+          if (px < 0 || px >= W) continue;
+          if (Math.abs(Math.hypot(sx - 107.2, sy - 208.5) - 1.8) < 0.75 && sx >= 106.5) {
+            this.paintPix(py * W + px, 0.82, 0.18, 0.16, 0.335);
           }
         }
       }
       const catCx = 121, catCy = 240;
-      for (let y = 230; y < 248; y++) {
-        for (let x = 109; x < 134; x++) {
-          const i = y * W + x;
-          if (((x - catCx) / 10.5) ** 2 + ((y - (catCy + 1.5)) / 5.2) ** 2 <= 1 && 0.29 >= this.dep[i]) {
+      for (let sy = 230; sy < 248; sy++) {
+        const py = sy + oy;
+        if (py < 0 || py >= H) continue;
+        for (let sx = 109; sx < 134; sx++) {
+          const px = sx + ox;
+          if (px < 0 || px >= W) continue;
+          const i = py * W + px;
+          if (((sx - catCx) / 10.5) ** 2 + ((sy - (catCy + 1.5)) / 5.2) ** 2 <= 1 && 0.29 >= this.dep[i]) {
             this.alb[i * 3] *= 0.62; this.alb[i * 3 + 1] *= 0.62; this.alb[i * 3 + 2] *= 0.62;
           }
         }
       }
-      const earL = polyMask([[112, 237], [113, 233], [115, 236]]);
-      const earR = polyMask([[116, 236], [118, 232], [119, 236]]);
-      for (let y = 231; y < 247; y++) {
-        for (let x = 110; x < 133; x++) {
-          const i = y * W + x;
-          const body = ((x - (catCx + 1.2)) / 8.5) ** 2 + ((y - catCy) / 4.8) ** 2 <= 1;
-          const head = ((x - (catCx - 5.2)) / 4.2) ** 2 + ((y - (catCy - 1.4)) / 3.6) ** 2 <= 1;
-          const tail = Math.abs(Math.hypot(x - (catCx + 2.5), y - (catCy + 1.2)) - 5.4) < 1.35 && y >= catCy - 1 && x >= catCx - 2;
-          if (body || head || earL[i] || earR[i] || tail) {
-            if (((x - (catCx - 5.4)) / 2.2) ** 2 + ((y - (catCy + 0.8)) / 1.4) ** 2 <= 1) {
+      const paintEar = (pts) => rasterPoly(pts, ox, oy, W, H, (i, sx, sy) => {
+        const f = (0.78 + 0.24 * Math.sin((sx - catCx) * 0.95 + (sy - catCy) * 0.5)) * (0.78 + 0.28 * smooth((catCy + 3 - sy) / 7));
+        this.paintPix(i, 0.76 * f, 0.44 * f, 0.19 * f, 0.305);
+      });
+      paintEar([[112, 237], [113, 233], [115, 236]]);
+      paintEar([[116, 236], [118, 232], [119, 236]]);
+      for (let sy = 231; sy < 247; sy++) {
+        const py = sy + oy;
+        if (py < 0 || py >= H) continue;
+        for (let sx = 110; sx < 133; sx++) {
+          const px = sx + ox;
+          if (px < 0 || px >= W) continue;
+          const i = py * W + px;
+          const body = ((sx - (catCx + 1.2)) / 8.5) ** 2 + ((sy - catCy) / 4.8) ** 2 <= 1;
+          const head = ((sx - (catCx - 5.2)) / 4.2) ** 2 + ((sy - (catCy - 1.4)) / 3.6) ** 2 <= 1;
+          const tail = Math.abs(Math.hypot(sx - (catCx + 2.5), sy - (catCy + 1.2)) - 5.4) < 1.35 && sy >= catCy - 1 && sx >= catCx - 2;
+          if (body || head || tail) {
+            if (((sx - (catCx - 5.4)) / 2.2) ** 2 + ((sy - (catCy + 0.8)) / 1.4) ** 2 <= 1) {
               this.paintPix(i, 0.92, 0.85, 0.74, 0.305);
             } else {
-              const f = (0.78 + 0.24 * Math.sin((x - catCx) * 0.95 + (y - catCy) * 0.5)) * (0.78 + 0.28 * smooth((catCy + 3 - y) / 7));
+              const f = (0.78 + 0.24 * Math.sin((sx - catCx) * 0.95 + (sy - catCy) * 0.5)) * (0.78 + 0.28 * smooth((catCy + 3 - sy) / 7));
               this.paintPix(i, 0.76 * f, 0.44 * f, 0.19 * f, 0.305);
             }
           }
@@ -1498,7 +1666,6 @@
           lt.tOn = win[0] + (items.length > 1 ? (span * idx) / (items.length - 1) : 0);
         });
       }
-      // Prepare precomputed color palettes per light
       this.lights.forEach((lt, i) => {
         const base = lt.col;
         let fest = base, frost = base, candy = base;
@@ -1516,21 +1683,31 @@
 
     _initSnow(count) {
       const rng = makeRng(1224), out = [];
+      const { x0, x1, y0, y1 } = this.winBounds;
+      const vw = Math.max(10, x1 - x0), vh = Math.max(20, y1 - y0);
       for (let i = 0; i < count; i++) {
-        out.push([207 + rng() * 33, 28 + rng() * 150, 8.5 + rng() * 14.5, -4.5 + rng() * 3.3, rng() * 6.283, i < 42]);
+        out.push([x0 + rng() * vw, y0 + rng() * vh, 8.5 + rng() * 14.5, -4.5 + rng() * 3.3, rng() * 6.283, i < Math.round(count * 0.38)]);
       }
       return out;
     }
 
     _initDustMotes(count) {
       const rng = makeRng(2026), out = [];
-      for (let i = 0; i < count; i++) out.push([22 + rng() * 182, 45 + rng() * 180, 1.8 + rng() * 2.4, rng() * 6.283]);
+      const sw = Math.max(180, this.sxMax - this.sxMin - 40);
+      const syStart = Math.min(45, this.syMin + 40), sySpan = Math.max(180, this.syMax - syStart - 40);
+      for (let i = 0; i < count; i++) {
+        out.push([this.sxMin + 20 + rng() * sw, syStart + rng() * sySpan, 1.8 + rng() * 2.4, rng() * 6.283]);
+      }
       return out;
     }
 
     _initFireflies(count) {
       const rng = makeRng(1225), out = [];
-      for (let i = 0; i < count; i++) out.push([35 + rng() * 165, 45 + rng() * 170, 10 + rng() * 16, 0.45 + rng() * 0.5, rng() * 6.283]);
+      const sw = Math.max(165, this.sxMax - this.sxMin - 50);
+      const syStart = Math.min(45, this.syMin + 45), sySpan = Math.max(170, this.syMax - syStart - 50);
+      for (let i = 0; i < count; i++) {
+        out.push([this.sxMin + 25 + rng() * sw, syStart + rng() * sySpan, 10 + rng() * 16, 0.45 + rng() * 0.5, rng() * 6.283]);
+      }
       return out;
     }
 
@@ -1556,13 +1733,16 @@
     }
 
     triggerShootingStar() {
-      this.shootingStar = { x0: 238, y0: 32 + Math.random() * 28, vx: -28, vy: 13, age: 0, life: 0.85 };
+      const { x1, y0 } = this.winBounds;
+      this.shootingStar = { x0: x1 - 1, y0: y0 + 6 + Math.random() * 34, vx: -28, vy: 13, age: 0, life: 1.05 };
     }
 
     triggerSantaFlight() { this.santaFlight = 0; }
 
     triggerWindowFirework() {
-      const cx = 212 + Math.random() * 24, cy = 40 + Math.random() * 48;
+      const { x0, x1, y0 } = this.winBounds;
+      const cx = x0 + 5 + Math.random() * Math.max(12, x1 - x0 - 10);
+      const cy = Math.max(y0 + 12, 34) + Math.random() * 48;
       const pal = [[1.75, 0.35, 0.35], [0.45, 1.65, 0.65], [0.45, 1.15, 1.85], [1.75, 1.40, 0.45], [1.65, 0.55, 1.70]];
       const c = pal[(Math.random() * pal.length) | 0];
       for (let k = 0; k < 22; k++) {
@@ -1574,12 +1754,19 @@
     }
 
     handleClick(gx, gy) {
-      if (gx >= 205 && gx <= W && gy >= 26 && gy <= 180) { this.triggerShootingStar(); return "Shooting Star!"; }
-      if (gx >= 20 && gx <= 98 && gy >= 132 && gy <= 212) { this.fireFlare = 1; this.spawnSparkBurst(gx, gy, 26, true); return "Fire Stoked!"; }
+      const wb = this.winBounds;
+      if (gx >= wb.x0 - 2 && gx <= wb.x1 + 2 && gy >= wb.y0 - 2 && gy <= wb.y1 + 2) {
+        this.triggerShootingStar(); return "Shooting Star!";
+      }
+      if (gx >= 20 && gx <= 98 && gy >= 132 && gy <= 212) {
+        this.fireFlare = 1; this.spawnSparkBurst(gx, gy, 26, true); return "Fire Stoked!";
+      }
       if ((gx - this.catCenter[0]) ** 2 + (gy - this.catCenter[1]) ** 2 <= 196) {
         this.catPurr = 1; this.spawnSparkBurst(this.catCenter[0] - 4, this.catCenter[1] - 5, 8, false); return "Purr ~";
       }
-      if (gx >= 122 && gx <= 228 && gy >= 182 && gy <= 224) { this.spawnSparkBurst(gx, gy, 24, false); return "Presents!"; }
+      if (gx >= 122 && gx <= 228 && gy >= 182 && gy <= 224) {
+        this.spawnSparkBurst(gx, gy, 24, false); return "Presents!";
+      }
       this.spawnSparkBurst(gx, gy, 20, false);
       return "Sparkle!";
     }
@@ -1614,11 +1801,17 @@
     }
 
     _composeStockings(t) {
+      const { W, H } = this;
+      const bx0 = this._stockBox.x0, bx1 = this._stockBox.x1;
+      const by0 = this._stockBox.y0, by1 = this._stockBox.y1;
       const sw = 84 - 12;
-      for (let y = 108; y < 166; y++) {
-        for (let x = 12; x < 84; x++) {
-          const di = y * W + x;
-          const si = (y - 108) * sw + (x - 12);
+      for (let py = by0; py < by1; py++) {
+        if (py < 0 || py >= H) continue;
+        const syOff = (py - by0) * sw;
+        for (let px = bx0; px < bx1; px++) {
+          if (px < 0 || px >= W) continue;
+          const di = py * W + px;
+          const si = syOff + (px - bx0);
           this._depWork[di] = this._stockBgDep[si];
           this._albWork[di * 3] = this._stockBgAlb[si * 3];
           this._albWork[di * 3 + 1] = this._stockBgAlb[si * 3 + 1];
@@ -1630,14 +1823,18 @@
         const c = Math.cos(ang), s = Math.sin(ang);
         const pr = sp.pin[0], pc = sp.pin[1];
         for (let y = 0; y < sp.ph; y++) {
+          const wy = sp.y0 + y;
+          if (wy < 0 || wy >= H) continue;
           for (let x = 0; x < sp.pw; x++) {
+            const wx = sp.x0 + x;
+            if (wx < 0 || wx >= W) continue;
             const dy = y - pr, dx = x - pc;
             const sy = Math.round(pr + c * dy + s * dx);
             const sx = Math.round(pc - s * dy + c * dx);
             if (sy >= 0 && sy < sp.ph && sx >= 0 && sx < sp.pw) {
               const pi = sy * sp.pw + sx;
               if (sp.alpha[pi]) {
-                const wi = (sp.y0 + y) * W + (sp.x0 + x);
+                const wi = wy * W + wx;
                 if (sp.z >= this._depWork[wi]) {
                   this._depWork[wi] = sp.z;
                   this._albWork[wi * 3] = sp.col[pi * 3];
@@ -1652,6 +1849,7 @@
     }
 
     _renderFire(t) {
+      const { W, H, N, ox, oy } = this;
       const tStart = GROUP_WINDOWS["the fire"][0];
       const baseLvl = t >= tStart ? smooth((t - tStart) / 0.85) : 0;
       const fireLevel = Math.min(1.38, Math.max(baseLvl, this.fireFlare * 1.15));
@@ -1675,28 +1873,34 @@
       const base = 204.2;
       const embScale = (0.98 + 0.12 * Math.sin(t * 5.4)) * 1.32 * Math.min(fireLevel, 1.15);
 
-      for (let y = 150; y < 208; y++) {
-        const ty = (((y - 150 - syOff) % 64) + 64) % 64;
-        for (let x = 22; x < 96; x++) {
-          const si = (y - 150) * 74 + (x - 22);
-          const tx = (((x - 22 - sxOff) % 74) + 74) % 74;
+      for (let sy = 150; sy < 208; sy++) {
+        const py = sy + oy;
+        if (py < 0 || py >= H) continue;
+        const ty = (((sy - 150 - syOff) % 64) + 64) % 64;
+        for (let sx = 22; sx < 96; sx++) {
+          const px = sx + ox;
+          if (px < 0 || px >= W) continue;
+          const si = (sy - 150) * 74 + (sx - 22);
+          const tx = (((sx - 22 - sxOff) % 74) + 74) % 74;
           const swirl = this._fireNoiseTile[ty * 74 + tx];
           const arch = this._fireArch[si];
-          const turb = (18.5 * arch + 9.5 * Math.max(0, Math.sin(x * 0.21 + t * 5.2)) +
-            7.5 * Math.max(0, Math.cos(x * 0.34 - t * 7.4 + 1.1)) + 7.0 * (swirl - 0.32)) * arch * fireLevel;
+          const turb = (18.5 * arch + 9.5 * Math.max(0, Math.sin(sx * 0.21 + t * 5.2)) +
+            7.5 * Math.max(0, Math.cos(sx * 0.34 - t * 7.4 + 1.1)) + 7.0 * (swirl - 0.32)) * arch * fireLevel;
           const fh = Math.max(turb, 2.0);
-          const u = Math.max(0, Math.min(1.2, (base - y) / fh));
+          const u = Math.max(0, Math.min(1.2, (base - sy) / fh));
           let fd = 0;
-          if (y <= base && u < 1.0) fd = Math.min(1.20, Math.max(0, 1 - u) ** 0.55 * (0.65 + 0.72 * swirl));
+          if (sy <= base && u < 1.0) fd = Math.min(1.20, Math.max(0, 1 - u) ** 0.55 * (0.65 + 0.72 * swirl));
           const heat = Math.min(1.50, fd * 0.96 + this._fireEmber[si] * embScale);
           if (heat > 0.06) {
             const t1 = Math.min(1, heat * 1.72), t2 = Math.min(1, Math.max(0, (heat - 0.56) * 1.75));
-            const bl = Math.min(1, heat * 1.45);
-            const hi = (y * W + x) * 3;
-            for (let c = 0; c < 3; c++) {
-              const fc = (1 - t2) * ((1 - t1) * cLow[c] + t1 * cMid[c]) + t2 * cTop[c];
-              this._hdr[hi + c] = this._hdr[hi + c] * (1 - bl) + fc * bl;
-            }
+            const bl = Math.min(1, heat * 1.45), obl = 1 - bl;
+            const hi = (py * W + px) * 3;
+            const f0 = (1 - t2) * ((1 - t1) * cLow[0] + t1 * cMid[0]) + t2 * cTop[0];
+            const f1 = (1 - t2) * ((1 - t1) * cLow[1] + t1 * cMid[1]) + t2 * cTop[1];
+            const f2 = (1 - t2) * ((1 - t1) * cLow[2] + t1 * cMid[2]) + t2 * cTop[2];
+            this._hdr[hi] = this._hdr[hi] * obl + f0 * bl;
+            this._hdr[hi + 1] = this._hdr[hi + 1] * obl + f1 * bl;
+            this._hdr[hi + 2] = this._hdr[hi + 2] * obl + f2 * bl;
           }
         }
       }
@@ -1705,37 +1909,44 @@
         const spPh = (t * (0.95 + 0.22 * (s % 3)) + s * 0.37) % 1;
         const sx = Math.round(30 + s * 5.4 + 3.2 * Math.sin(t * 4.2 + s));
         const sy = Math.round(198 - spPh * 52);
-        if (sy > 150 && sy < 208 && sx > 22 && sx < 96 && fireLevel > 0.35) {
+        const px = sx + ox, py = sy + oy;
+        if (sy > 150 && sy < 208 && sx > 22 && sx < 96 && py >= 0 && py < H && px >= 0 && px < W && fireLevel > 0.35) {
           const mul = (1 - spPh) * Math.min(fireLevel, 1.2) * 1.15;
-          const hi = (sy * W + sx) * 3;
+          const hi = (py * W + px) * 3;
           this._hdr[hi] += cMid[0] * mul; this._hdr[hi + 1] += cMid[1] * mul; this._hdr[hi + 2] += cMid[2] * mul;
         }
       }
 
       const flk = fireLevel * (0.90 + 0.08 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 15.1)) * 0.96;
       const fr = bBase[0] * flk, fg = bBase[1] * flk, fb = bBase[2] * flk;
-      for (let i = 108 * W; i < N; i++) {
+      const pyStart = Math.max(0, 108 + oy);
+      for (let i = pyStart * W; i < N; i++) {
         const bm = this.fireBounceMask[i];
         if (bm > 0.001) {
-          this._hdr[i * 3] += this._albWork[i * 3] * bm * fr;
-          this._hdr[i * 3 + 1] += this._albWork[i * 3 + 1] * bm * fg;
-          this._hdr[i * 3 + 2] += this._albWork[i * 3 + 2] * bm * fb;
+          const i3 = i * 3;
+          this._hdr[i3] += this._albWork[i3] * bm * fr;
+          this._hdr[i3 + 1] += this._albWork[i3 + 1] * bm * fg;
+          this._hdr[i3 + 2] += this._albWork[i3 + 2] * bm * fb;
         }
       }
     }
 
-    _addHdr(x, y, r, g, b) {
-      if (x >= 0 && x < W && y >= 0 && y < H) {
-        const hi = (y * W + x) * 3;
+    _addHdrBuf(px, py, r, g, b) {
+      if (px >= 0 && px < this.W && py >= 0 && py < this.H) {
+        const hi = (py * this.W + px) * 3;
         this._hdr[hi] += r; this._hdr[hi + 1] += g; this._hdr[hi + 2] += b;
       }
     }
 
+    _addHdr(sx, sy, r, g, b) {
+      this._addHdrBuf(sx + this.ox, sy + this.oy, r, g, b);
+    }
+
     renderFrame(tRaw) {
+      const { W, H, N, W2, H2, N2, W4, H4, N4, ox, oy, winBounds } = this;
       const t = ((tRaw % LOOP) + LOOP) % LOOP;
       this._composeStockings(t);
 
-      // Clear low-res light scatter grids
       this._gHalf.fill(0);
       this._gQuarter.fill(0);
       this._hQuarter.fill(0);
@@ -1760,12 +1971,12 @@
         }
         const w = onW * mod;
         lt._w = w;
-        if (w <= 0.005) continue;
+        if (w <= 0.005 || lt.bx < 0 || lt.bx >= W || lt.by < 0 || lt.by >= H) continue;
 
         const c = lt.palettes[this.themeIdx];
         const pw = w * lt.power;
-        const i2 = (Math.min(H2 - 1, lt.yi >> 1) * W2 + Math.min(W2 - 1, lt.xi >> 1)) * 3;
-        const i4 = (Math.min(H4 - 1, lt.yi >> 2) * W4 + Math.min(W4 - 1, lt.xi >> 2)) * 3;
+        const i2 = (Math.min(H2 - 1, lt.by >> 1) * W2 + Math.min(W2 - 1, lt.bx >> 1)) * 3;
+        const i4 = (Math.min(H4 - 1, lt.by >> 2) * W4 + Math.min(W4 - 1, lt.bx >> 2)) * 3;
         this._gHalf[i2] += c[0] * pw; this._gHalf[i2 + 1] += c[1] * pw; this._gHalf[i2 + 2] += c[2] * pw;
         this._gQuarter[i4] += c[0] * pw; this._gQuarter[i4 + 1] += c[1] * pw; this._gQuarter[i4 + 2] += c[2] * pw;
         if (lt.hero) {
@@ -1787,13 +1998,13 @@
       upsample2x(this._upMidHalf, W2, H2, this._diffFull, W, H);
 
       const amb = this.themeIdx === 2 ? this.frostAmb : this.nightAmb;
+      const albW = this._albWork, dif = this._diffFull, emis = this.emisBase, hdr = this._hdr;
       for (let i = 0; i < N; i++) {
         const vig = this.vignette[i], i3 = i * 3;
-        for (let c = 0; c < 3; c++) {
-          const d = this._diffFull[i3 + c];
-          const irr = (amb[i3 + c] + d / (1 + 0.36 * d)) * vig;
-          this._hdr[i3 + c] = this._albWork[i3 + c] * irr + this.emisBase[i3 + c];
-        }
+        const d0 = dif[i3], d1 = dif[i3 + 1], d2 = dif[i3 + 2];
+        hdr[i3] = albW[i3] * (amb[i3] + d0 / (1 + 0.36 * d0)) * vig + emis[i3];
+        hdr[i3 + 1] = albW[i3 + 1] * (amb[i3 + 1] + d1 / (1 + 0.36 * d1)) * vig + emis[i3 + 1];
+        hdr[i3 + 2] = albW[i3 + 2] * (amb[i3 + 2] + d2 / (1 + 0.36 * d2)) * vig + emis[i3 + 2];
       }
 
       // Star topper glow & cross rays
@@ -1805,7 +2016,8 @@
         const sb = (this.themeIdx === 2 ? 1.55 : 0.30) * mul;
         for (let i = 0; i < N; i++) {
           if (this.starMask[i]) {
-            this._hdr[i * 3] += sr; this._hdr[i * 3 + 1] += sg; this._hdr[i * 3 + 2] += sb;
+            const i3 = i * 3;
+            hdr[i3] += sr; hdr[i3 + 1] += sg; hdr[i3 + 2] += sb;
           }
         }
         for (let k = 1; k < 7; k++) {
@@ -1819,37 +2031,44 @@
       this._renderFire(t);
 
       // Pinpoint bulb/flame/star emissive cores
-      for (const lt of this.lights) {
-        const w = lt._w;
+      for (let i = 0; i < this.lights.length; i++) {
+        const lt = this.lights[i], w = lt._w;
         if (w <= 0.005) continue;
         const c = lt.palettes[this.themeIdx];
         const cr = c[0] * w, cg = c[1] * w, cb = c[2] * w;
-        this._addHdr(lt.xi, lt.yi, cr * 1.45, cg * 1.45, cb * 1.45);
+        this._addHdrBuf(lt.bx, lt.by, cr * 1.45, cg * 1.45, cb * 1.45);
         if (lt.kind === "flame") {
-          this._addHdr(lt.xi, lt.yi - 1, cr * 1.10, cg * 1.10, cb * 1.10);
-          this._addHdr(lt.xi, lt.yi + 1, 1.05 * w * 0.95, 0.62 * w * 0.95, 0.16 * w * 0.95);
-          this._addHdr(lt.xi - 1, lt.yi, cr * 0.55, cg * 0.55, cb * 0.55);
-          this._addHdr(lt.xi + 1, lt.yi, cr * 0.55, cg * 0.55, cb * 0.55);
+          this._addHdrBuf(lt.bx, lt.by - 1, cr * 1.10, cg * 1.10, cb * 1.10);
+          this._addHdrBuf(lt.bx, lt.by + 1, 1.05 * w * 0.95, 0.62 * w * 0.95, 0.16 * w * 0.95);
+          this._addHdrBuf(lt.bx - 1, lt.by, cr * 0.55, cg * 0.55, cb * 0.55);
+          this._addHdrBuf(lt.bx + 1, lt.by, cr * 0.55, cg * 0.55, cb * 0.55);
         } else if (lt.kind === "star") {
-          this._addHdr(lt.xi + 1, lt.yi, cr * 0.60, cg * 0.60, cb * 0.60);
-          this._addHdr(lt.xi - 1, lt.yi, cr * 0.60, cg * 0.60, cb * 0.60);
-          this._addHdr(lt.xi, lt.yi + 1, cr * 0.60, cg * 0.60, cb * 0.60);
-          this._addHdr(lt.xi, lt.yi - 1, cr * 0.60, cg * 0.60, cb * 0.60);
+          this._addHdrBuf(lt.bx + 1, lt.by, cr * 0.60, cg * 0.60, cb * 0.60);
+          this._addHdrBuf(lt.bx - 1, lt.by, cr * 0.60, cg * 0.60, cb * 0.60);
+          this._addHdrBuf(lt.bx, lt.by + 1, cr * 0.60, cg * 0.60, cb * 0.60);
+          this._addHdrBuf(lt.bx, lt.by - 1, cr * 0.60, cg * 0.60, cb * 0.60);
         }
       }
 
       // Outdoor window aurora, shooting stars, Santa sleigh, fireworks, snow
+      const wy0 = Math.max(0, Math.floor(winBounds.y0 + oy));
+      const wy1 = Math.min(H, Math.ceil(winBounds.y1 + oy));
+      const wx0 = Math.max(0, Math.floor(winBounds.x0 + ox));
+      const wx1 = Math.min(W, Math.ceil(winBounds.x1 + ox));
       if (this.auroraEnabled || this.themeIdx === 2) {
-        for (let y = 28; y < 128; y++) {
-          for (let x = 207; x < W; x++) {
-            const i = y * W + x;
+        const wySkyEnd = Math.min(wy1, 140 + oy);
+        for (let py = wy0; py < wySkyEnd; py++) {
+          const sy = py - oy;
+          for (let px = wx0; px < wx1; px++) {
+            const i = py * W + px;
             if (this.windowSkyOnly[i]) {
-              const b1 = Math.exp(-(((y - 56 - 11 * Math.sin(x * 0.14 + t * 0.9)) / 10) ** 2));
-              const b2 = Math.exp(-(((y - 76 - 9 * Math.cos(x * 0.11 - t * 0.7)) / 12) ** 2));
-              const sh = 0.65 + 0.35 * Math.sin(x * 0.35 + t * 2.2);
-              this._hdr[i * 3] += (b1 * 0.08 + b2 * 0.16) * sh;
-              this._hdr[i * 3 + 1] += (b1 * 0.42 + b2 * 0.20) * sh;
-              this._hdr[i * 3 + 2] += (b1 * 0.24 + b2 * 0.46) * sh;
+              const sx = px - ox;
+              const b1 = Math.exp(-(((sy - 56 - 11 * Math.sin(sx * 0.14 + t * 0.9)) / 10) ** 2));
+              const b2 = Math.exp(-(((sy - 76 - 9 * Math.cos(sx * 0.11 - t * 0.7)) / 12) ** 2));
+              const sh = 0.65 + 0.35 * Math.sin(sx * 0.35 + t * 2.2);
+              hdr[i * 3] += (b1 * 0.08 + b2 * 0.16) * sh;
+              hdr[i * 3 + 1] += (b1 * 0.42 + b2 * 0.20) * sh;
+              hdr[i * 3 + 2] += (b1 * 0.24 + b2 * 0.46) * sh;
             }
           }
         }
@@ -1859,62 +2078,66 @@
         const fade = Math.sin((st.age / st.life) * Math.PI);
         const hx = st.x0 + st.vx * st.age, hy = st.y0 + st.vy * st.age;
         for (let seg = 0; seg < 10; seg++) {
-          const px = Math.round(hx - st.vx * seg * 0.018), py = Math.round(hy - st.vy * seg * 0.018);
-          if (py >= 28 && py < 178 && px >= 207 && px < W && this.windowPaneOpen[py * W + px]) {
+          const px = Math.round(hx - st.vx * seg * 0.018) + ox;
+          const py = Math.round(hy - st.vy * seg * 0.018) + oy;
+          if (py >= wy0 && py < wy1 && px >= wx0 && px < wx1 && this.windowPaneOpen[py * W + px]) {
             const k = fade * (1 - seg / 10) ** 1.6;
-            this._addHdr(px, py, 1.25 * k, 1.30 * k, 1.48 * k);
+            this._addHdrBuf(px, py, 1.25 * k, 1.30 * k, 1.48 * k);
           }
         }
       }
       if (this.santaFlight >= 0) {
         const uS = Math.min(1, this.santaFlight / 3.6);
-        const sxs = 242 - uS * 39, sys = 47 - 4 * Math.sin(uS * Math.PI);
+        const sSpan = Math.max(39, winBounds.x1 - winBounds.x0 + 18);
+        const sxs = (winBounds.x1 + 4) - uS * sSpan, sys = 47 - 4 * Math.sin(uS * Math.PI);
         for (let tr = 1; tr < 11; tr++) {
-          const tx = Math.round(sxs + tr * 1.4), ty = Math.round(sys + Math.sin(tr * 0.9 + t * 8) * 0.9);
-          if (ty >= 28 && ty < 126 && tx >= 207 && tx < W && this.windowSkyOnly[ty * W + tx]) {
+          const tx = Math.round(sxs + tr * 1.4) + ox, ty = Math.round(sys + Math.sin(tr * 0.9 + t * 8) * 0.9) + oy;
+          if (ty >= wy0 && ty < Math.min(wy1, 130 + oy) && tx >= wx0 && tx < wx1 && this.windowSkyOnly[ty * W + tx]) {
             const k = 0.65 * (1 - tr / 11);
-            this._addHdr(tx, ty, 1.2 * k, 0.95 * k, 0.45 * k);
+            this._addHdrBuf(tx, ty, 1.2 * k, 0.95 * k, 0.45 * k);
           }
         }
         for (const p of [[0,0],[1,0],[2,0],[1,-1],[2,-1],[3,0],[-3,0],[-5,0],[-8,-1],[-10,-1]]) {
-          const px = Math.round(sxs + p[0]), py = Math.round(sys + p[1]);
-          if (py >= 28 && py < 126 && px >= 207 && px < W && this.windowSkyOnly[py * W + px]) {
+          const px = Math.round(sxs + p[0]) + ox, py = Math.round(sys + p[1]) + oy;
+          if (py >= wy0 && py < Math.min(wy1, 130 + oy) && px >= wx0 && px < wx1 && this.windowSkyOnly[py * W + px]) {
             const hi = (py * W + px) * 3;
-            this._hdr[hi] = 0.04; this._hdr[hi + 1] = 0.04; this._hdr[hi + 2] = 0.06;
+            hdr[hi] = 0.04; hdr[hi + 1] = 0.04; hdr[hi + 2] = 0.06;
           }
         }
-        const nx = Math.round(sxs - 11), ny = Math.round(sys - 1);
-        if (ny >= 28 && ny < 126 && nx >= 207 && nx < W && this.windowSkyOnly[ny * W + nx]) {
+        const nx = Math.round(sxs - 11) + ox, ny = Math.round(sys - 1) + oy;
+        if (ny >= wy0 && ny < Math.min(wy1, 130 + oy) && nx >= wx0 && nx < wx1 && this.windowSkyOnly[ny * W + nx]) {
           const hi = (ny * W + nx) * 3;
-          this._hdr[hi] = 1.65; this._hdr[hi + 1] = 0.18; this._hdr[hi + 2] = 0.16;
+          hdr[hi] = 1.65; hdr[hi + 1] = 0.18; hdr[hi + 2] = 0.16;
         }
       }
       for (const fw of this.fireworks) {
-        const ix = Math.round(fw[0]), iy = Math.round(fw[1]);
-        if (iy >= 28 && iy < 176 && ix >= 207 && ix < W && this.windowSkyOnly[iy * W + ix]) {
+        const ix = Math.round(fw[0]) + ox, iy = Math.round(fw[1]) + oy;
+        if (iy >= wy0 && iy < wy1 && ix >= wx0 && ix < wx1 && this.windowSkyOnly[iy * W + ix]) {
           const f = (1 - fw[4] / fw[5]) ** 1.2 * 1.45;
-          this._addHdr(ix, iy, fw[6] * f, fw[7] * f, fw[8] * f);
+          this._addHdrBuf(ix, iy, fw[6] * f, fw[7] * f, fw[8] * f);
         }
       }
       if (this.blizzardEnabled || this.themeIdx === 2) {
         for (const pt of [[210, 31], [221, 30], [226, 31], [238, 30], [210, 81], [226, 81], [210, 131]]) {
-          if (this.windowPaneOpen[pt[1] * W + pt[0]]) {
+          const px = pt[0] + ox, py = pt[1] + oy;
+          if (py >= 0 && py < H && px >= 0 && px < W && this.windowPaneOpen[py * W + px]) {
             const f = 0.55 + 0.35 * Math.sin(t * 3.1 + pt[0]);
-            this._addHdr(pt[0], pt[1], 0.45 * f, 0.58 * f, 0.80 * f);
+            this._addHdrBuf(px, py, 0.45 * f, 0.58 * f, 0.80 * f);
           }
         }
       }
       const spMul = this.blizzardEnabled ? 2.15 : 1.0, vxBias = this.blizzardEnabled ? -10.5 : 0.0;
+      const winH = Math.max(20, winBounds.y1 - winBounds.y0), winW = Math.max(10, winBounds.x1 - winBounds.x0);
       for (const sf of this.snowflakes) {
         if (!sf[5] && !this.blizzardEnabled) continue;
-        const sy = Math.round(28 + (((sf[1] - 28 + t * sf[2] * spMul) % 150) + 150) % 150);
-        const sx = Math.round(207 + (((sf[0] - 207 + t * (sf[3] + vxBias) + 2.2 * Math.sin(t * 1.5 + sf[4])) % 33) + 33) % 33);
-        if (sy >= 0 && sy < H && sx >= 0 && sx < W && this.windowPaneOpen[sy * W + sx]) {
-          const hi = (sy * W + sx) * 3;
+        const py = Math.round(winBounds.y0 + (((sf[1] - winBounds.y0 + t * sf[2] * spMul) % winH) + winH) % winH) + oy;
+        const px = Math.round(winBounds.x0 + (((sf[0] - winBounds.x0 + t * (sf[3] + vxBias) + 2.2 * Math.sin(t * 1.5 + sf[4])) % winW) + winW) % winW) + ox;
+        if (py >= 0 && py < H && px >= 0 && px < W && this.windowPaneOpen[py * W + px]) {
+          const hi = (py * W + px) * 3;
           const r = sf[5] ? 0.76 : 0.50, g = sf[5] ? 0.84 : 0.58, b = sf[5] ? 0.96 : 0.72;
-          if (this._hdr[hi] < r) this._hdr[hi] = r;
-          if (this._hdr[hi + 1] < g) this._hdr[hi + 1] = g;
-          if (this._hdr[hi + 2] < b) this._hdr[hi + 2] = b;
+          if (hdr[hi] < r) hdr[hi] = r;
+          if (hdr[hi + 1] < g) hdr[hi + 1] = g;
+          if (hdr[hi + 2] < b) hdr[hi + 2] = b;
         }
       }
 
@@ -1959,8 +2182,9 @@
         });
       }
       if (roomLit > 0.05) {
+        const syLow = Math.min(45, this.syMin + 40), sySpan = Math.max(175, this.syMax - syLow - 35);
         for (const dm of this.dustMotes) {
-          const dy = Math.round(45 + ((((dm[1] - 45 - t * dm[2]) % 175) + 175) % 175));
+          const dy = Math.round(syLow + ((((dm[1] - syLow - t * dm[2]) % sySpan) + sySpan) % sySpan));
           const dx = Math.round(dm[0] + 2.5 * Math.sin(t * 0.8 + dm[3]));
           const tw = Math.max(0, Math.sin(t * 2.2 + dm[3])) * 0.35 * roomLit;
           if (tw > 0.02) this._addHdr(dx, dy, 1.1 * tw, 0.88 * tw, 0.48 * tw);
@@ -1983,9 +2207,9 @@
             const u = Math.min(1, (t - tOn) / 0.24);
             const uS = u * u * (3 - 2 * u);
             const flash = 1 + 0.72 * Math.sin(u * Math.PI);
-            const y0 = g.y0 + Math.round((1 - uS) * 2);
-            const x0 = g.x0;
-            const sheen = 1 + 0.42 * Math.exp(-(((x0 + g.gw * 0.5 - swX) / 14) ** 2));
+            const y0 = g.y0 + Math.round((1 - uS) * 2) + oy;
+            const x0 = g.x0 + ox;
+            const sheen = 1 + 0.42 * Math.exp(-(((g.x0 + g.gw * 0.5 - swX) / 14) ** 2));
             const aMul = uS * lFade * flash * sheen * gDim;
             let col;
             if (this.themeIdx === 1) {
@@ -1994,19 +2218,19 @@
             } else if (this.themeIdx === 2) col = [1.05, 1.32, 1.62];
             else if (this.themeIdx === 3) col = (g.idx % 2 === 0) ? [1.55, 0.24, 0.26] : [1.48, 1.44, 1.36];
             else col = [1.45, 1.12, 0.44];
+            const c0 = col[0], c1 = col[1], c2 = col[2];
 
             for (let r = 0; r < g.gh; r++) {
               const py = y0 + r;
               if (py < 0 || py >= H) continue;
+              const rowOff = py * W, mOff = r * g.gw;
               for (let c = 0; c < g.gw; c++) {
                 const px = x0 + c;
                 if (px < 0 || px >= W) continue;
-                const a = g.mask[r * g.gw + c] * aMul;
+                const a = g.mask[mOff + c] * aMul;
                 if (a > 0.005) {
-                  const hi = (py * W + px) * 3;
-                  this._hdr[hi] += col[0] * a;
-                  this._hdr[hi + 1] += col[1] * a;
-                  this._hdr[hi + 2] += col[2] * a;
+                  const hi = (rowOff + px) * 3;
+                  hdr[hi] += c0 * a; hdr[hi + 1] += c1 * a; hdr[hi + 2] += c2 * a;
                 }
               }
             }
@@ -2025,29 +2249,34 @@
         }
       }
 
-      // Bloom pass
-      for (let i = 0; i < N * 3; i++) this._brightFull[i] = Math.max(0, this._hdr[i] - 0.58);
+      // Bloom & tonemap pass (unrolled for smooth high-res FPS across all screens)
+      const bf = this._brightFull, bh = this._brightHalf;
+      for (let i = 0; i < N * 3; i++) {
+        const v = hdr[i] - 0.58;
+        bf[i] = v > 0 ? v : 0;
+      }
       for (let y = 0; y < H2; y++) {
+        const srcRow = (y << 1) * W, dstRow = y * W2;
         for (let x = 0; x < W2; x++) {
-          const si = ((y * 2) * W + (x * 2)) * 3;
-          const di = (y * W2 + x) * 3;
-          this._brightHalf[di] = this._brightFull[si];
-          this._brightHalf[di + 1] = this._brightFull[si + 1];
-          this._brightHalf[di + 2] = this._brightFull[si + 2];
+          const si = (srcRow + (x << 1)) * 3;
+          const di = (dstRow + x) * 3;
+          bh[di] = bf[si]; bh[di + 1] = bf[si + 1]; bh[di + 2] = bf[si + 2];
         }
       }
-      boxBlur(this._brightHalf, this._bloomHalf, this._tmpHalf, W2, H2, 4, 2);
+      boxBlur(bh, this._bloomHalf, this._tmpHalf, W2, H2, 4, 2);
       upsample2x(this._bloomHalf, W2, H2, this._bloomFull, W, H);
-      boxBlur(this._brightFull, this._tightFull, this._tmpFull, W, H, 1, 1);
+      boxBlur(bf, this._tightFull, this._tmpFull, W, H, 1, 1);
 
+      const blm = this._bloomFull, tgt = this._tightFull, out = this.rgbBytes;
       for (let i = 0; i < N; i++) {
         const hi = i * 3, bi = i * 4;
-        for (let c = 0; c < 3; c++) {
-          const h = this._hdr[hi + c] + this._bloomFull[hi + c] * 0.22 + this._tightFull[hi + c] * 0.24;
-          const v = Math.min(1, Math.max(0, h / (1 + 0.22 * h)));
-          this.rgbBytes[bi + c] = Math.round(v * 255);
-        }
-        this.rgbBytes[bi + 3] = 255;
+        const h0 = hdr[hi] + blm[hi] * 0.22 + tgt[hi] * 0.24;
+        const h1 = hdr[hi + 1] + blm[hi + 1] * 0.22 + tgt[hi + 1] * 0.24;
+        const h2 = hdr[hi + 2] + blm[hi + 2] * 0.22 + tgt[hi + 2] * 0.24;
+        out[bi] = (h0 <= 0 ? 0 : (h0 / (1 + 0.22 * h0)) * 255);
+        out[bi + 1] = (h1 <= 0 ? 0 : (h1 / (1 + 0.22 * h1)) * 255);
+        out[bi + 2] = (h2 <= 0 ? 0 : (h2 / (1 + 0.22 * h2)) * 255);
+        out[bi + 3] = 255;
       }
     }
   }
@@ -2188,28 +2417,10 @@
 
   const canvas = document.getElementById("view");
   const ctx = canvas.getContext("2d", { alpha: false });
-  ctx.imageSmoothingEnabled = false;
-
   const lowCanvas = document.createElement("canvas");
-  lowCanvas.width = W; lowCanvas.height = H;
   const lowCtx = lowCanvas.getContext("2d");
-  const lowImg = lowCtx.createImageData(W, H);
-
-  // Precompute 720x870 3x3 phosphor DOT_KERNEL multiply layer
   const dotCanvas = document.createElement("canvas");
-  dotCanvas.width = CANVAS_W; dotCanvas.height = CANVAS_H;
   const dotCtx = dotCanvas.getContext("2d");
-  const dotData = dotCtx.createImageData(CANVAS_W, CANVAS_H);
-  for (let y = 0; y < CANVAS_H; y++) {
-    const ky = y % CELL;
-    for (let x = 0; x < CANVAS_W; x++) {
-      const kx = x % CELL;
-      const v = Math.round(DOT_KERNEL[ky * CELL + kx] * 255);
-      const di = (y * CANVAS_W + x) * 4;
-      dotData.data[di] = v; dotData.data[di + 1] = v; dotData.data[di + 2] = v; dotData.data[di + 3] = 255;
-    }
-  }
-  dotCtx.putImageData(dotData, 0, 0);
 
   const appEl = document.getElementById("app");
   const badgeEl = document.getElementById("badge");
@@ -2224,11 +2435,90 @@
   const btnFirefliesEl = document.getElementById("btnFireflies");
   const btnDimmerEl = document.getElementById("btnDimmer");
   const btnPauseEl = document.getElementById("btnPause");
-  const room = new Room();
+
+  function computeGridSize() {
+    const vw = Math.max(240, appEl.clientWidth || window.innerWidth || 390);
+    const vh = Math.max(240, appEl.clientHeight || window.innerHeight || 844);
+    const aspect = vw / vh;
+    const coreAspect = CORE_W / CORE_H;
+    let gw, gh;
+    if (aspect < coreAspect) {
+      gw = CORE_W;
+      gh = Math.min(600, Math.max(CORE_H, Math.round(CORE_W / aspect)));
+    } else {
+      gh = CORE_H;
+      gw = Math.min(680, Math.max(CORE_W, Math.round(CORE_H * aspect)));
+    }
+    return [gw, gh];
+  }
+
+  let room = null;
+  let lowImg = null;
+  let canvasW = CORE_W * CELL;
+  let canvasH = CORE_H * CELL;
+
+  function buildSurfaceForViewport(preserveState = true) {
+    const [gw, gh] = computeGridSize();
+    if (room && room.W === gw && room.H === gh) return;
+    const prev = preserveState && room ? {
+      themeIdx: room.themeIdx,
+      patternIdx: room.patternIdx,
+      fireModeIdx: room.fireModeIdx,
+      auroraEnabled: room.auroraEnabled,
+      blizzardEnabled: room.blizzardEnabled,
+      dimmerEnabled: room.dimmerEnabled,
+      firefliesEnabled: room.firefliesEnabled,
+      fireFlare: room.fireFlare,
+      catPurr: room.catPurr,
+      santaFlight: room.santaFlight,
+    } : null;
+
+    room = new Room(gw, gh);
+    if (prev) Object.assign(room, prev);
+
+    canvasW = gw * CELL;
+    canvasH = gh * CELL;
+    canvas.width = canvasW;
+    canvas.height = canvasH;
+    ctx.imageSmoothingEnabled = false;
+
+    lowCanvas.width = gw;
+    lowCanvas.height = gh;
+    lowImg = lowCtx.createImageData(gw, gh);
+
+    dotCanvas.width = canvasW;
+    dotCanvas.height = canvasH;
+    const dotData = dotCtx.createImageData(canvasW, canvasH);
+    const dd = dotData.data;
+    for (let y = 0; y < canvasH; y++) {
+      const ky = (y % CELL) * CELL;
+      const rowOff = y * canvasW;
+      for (let x = 0; x < canvasW; x++) {
+        const v = Math.round(DOT_KERNEL[ky + (x % CELL)] * 255);
+        const di = (rowOff + x) * 4;
+        dd[di] = v; dd[di + 1] = v; dd[di + 2] = v; dd[di + 3] = 255;
+      }
+    }
+    dotCtx.putImageData(dotData, 0, 0);
+  }
+
+  buildSurfaceForViewport(false);
 
   if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
     pillEl.textContent = "Tap for Christmas music";
   }
+
+  let resizeTimer = 0;
+  function scheduleResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      buildSurfaceForViewport(true);
+      syncUiState();
+    }, 90);
+  }
+  window.addEventListener("resize", scheduleResize);
+  window.addEventListener("orientationchange", scheduleResize);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleResize);
 
   let paused = false, animT = 0, badgeTimer = 0, dragging = false, activePointerId = null, lastDrag = 0;
   function notify(text, sec = 2.0) {
@@ -2329,16 +2619,21 @@
   });
 
   btnHideEl.addEventListener("click", () => {
+    appEl.classList.remove("desktop-open");
     appEl.classList.add("dock-hidden");
   });
 
   dockFabEl.addEventListener("click", () => {
     appEl.classList.remove("dock-hidden");
+    appEl.classList.add("desktop-open");
   });
 
   function canvasCoords(ev) {
     const r = canvas.getBoundingClientRect();
-    return [((ev.clientX - r.left) / Math.max(r.width, 1)) * W, ((ev.clientY - r.top) / Math.max(r.height, 1)) * H];
+    return [
+      ((ev.clientX - r.left) / Math.max(r.width, 1)) * room.W - room.ox,
+      ((ev.clientY - r.top) / Math.max(r.height, 1)) * room.H - room.oy,
+    ];
   }
 
   canvas.addEventListener("pointerdown", (ev) => {
@@ -2375,7 +2670,6 @@
     triggerAction(k);
   });
 
-  // Attempt immediate audio start; keep friendly click-pill visible if blocked by browser policy
   ensureMusic();
   syncUiState();
 
@@ -2398,7 +2692,7 @@
 
     ctx.globalCompositeOperation = "source-over";
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(lowCanvas, 0, 0, CANVAS_W, CANVAS_H);
+    ctx.drawImage(lowCanvas, 0, 0, canvasW, canvasH);
     ctx.globalCompositeOperation = "multiply";
     ctx.drawImage(dotCanvas, 0, 0);
 
