@@ -372,10 +372,11 @@
         }
       }
 
-      // Frosted night ambiance + fire bounce (soft corner vignette, never black void)
+      // Frosted night (Loop 1) + Warm Golden (Loop 2) ambiance + fire bounce
       this.vignette = new Float32Array(N);
       this.fireBounceMask = new Float32Array(N);
       this.frostAmb = new Float32Array(N * 3);
+      this.goldAmb = new Float32Array(N * 3);
       for (let py = 0; py < H; py++) {
         const sy = py - oy;
         const ny = (py / H - 0.48) / 0.68;
@@ -399,9 +400,13 @@
           this.fireBounceMask[i] = b;
 
           const mb = Math.exp(-(((sx - 226) ** 2) / 4800 + ((sy - 115) ** 2) / 9500));
+          const warm = Math.exp(-(((sx - 120) ** 2 + (sy - 140) ** 2) / 32000));
           this.frostAmb[i * 3] = 0.068 + 0.036 * mb;
           this.frostAmb[i * 3 + 1] = 0.088 + 0.051 * mb;
           this.frostAmb[i * 3 + 2] = 0.150 + 0.094 * mb;
+          this.goldAmb[i * 3] = 0.086 + 0.034 * warm + 0.022 * mb;
+          this.goldAmb[i * 3 + 1] = 0.072 + 0.026 * warm + 0.020 * mb;
+          this.goldAmb[i * 3 + 2] = 0.062 + 0.012 * warm + 0.032 * mb;
         }
       }
 
@@ -452,10 +457,11 @@
       this._tmpFull = new Float32Array(N * 3);
       this.rgbBytes = new Uint8ClampedArray(N * 4);
 
-      // Active atmosphere: Aurora + Blizzard + Fireflies + Winter Frost
+      // Atmosphere particles (Loop 1: Aurora + Blizzard + Fireflies + Frost | Loop 2: Santa + Candy + Golden + Blue Fire)
       this.snowflakes = this._initSnow(Math.round(220 * ((this.winBounds.x1 - this.winBounds.x0) / 33)));
       this.fireflies = this._initFireflies(Math.round(28 * Math.max(1, this.W / 240)));
       this.frostCrystals = this._initFrostCrystals(26);
+      this.goldStardust = this._initGoldStardust(Math.round(36 * Math.max(1, this.W / 240)));
     }
 
     paintPix(idx, r, g, b, z, er = 0, eg = 0, eb = 0) {
@@ -1450,13 +1456,16 @@
         });
       }
       this.lights.forEach((lt, i) => {
-        let frost = lt.col;
+        let frost = lt.col, candy = lt.col;
         if (lt.kind === "bulb" && ["tree lights", "garland", "wreath", "little trees", "red lights"].includes(lt.group)) {
           frost = i % 3 === 0 ? [0.82, 1.18, 1.52] : [1.28, 1.32, 1.40];
+          candy = i % 2 === 0 ? [1.68, 0.20, 0.22] : [1.54, 1.48, 1.38];
         } else if (lt.kind === "star") {
           frost = [1.45, 1.58, 1.85];
+          candy = [1.72, 1.36, 0.36];
         }
         lt.frostCol = frost;
+        lt.candyCol = candy;
       });
     }
 
@@ -1493,6 +1502,16 @@
         } else {
           out.push([6 + rng() * 124, 105 + rng() * 11, rng() * 6.283]);
         }
+      }
+      return out;
+    }
+
+    _initGoldStardust(count) {
+      const rng = makeRng(2026), out = [];
+      const sw = Math.max(165, this.sxMax - this.sxMin - 36);
+      const syStart = Math.min(40, this.syMin + 34), sySpan = Math.max(185, this.syMax - syStart - 42);
+      for (let i = 0; i < count; i++) {
+        out.push([this.sxMin + 18 + rng() * sw, syStart + rng() * sySpan, 1.9 + rng() * 2.6, rng() * 6.283]);
       }
       return out;
     }
@@ -1545,13 +1564,16 @@
       }
     }
 
-    _renderFire(t) {
+    _renderFire(t, isPhase2 = false) {
       const { W, H, N, ox, oy } = this;
       const tStart = GROUP_WINDOWS["the fire"][0];
       const fireLevel = t >= tStart ? smooth((t - tStart) / 0.85) : 0;
       if (fireLevel <= 0.01) return;
 
-      const cLow = [0.95, 0.14, 0.02], cMid = [1.32, 0.62, 0.09], cTop = [1.75, 1.56, 0.96], bBase = [1.25, 0.52, 0.14];
+      const cLow = isPhase2 ? [0.06, 0.22, 1.05] : [0.95, 0.14, 0.02];
+      const cMid = isPhase2 ? [0.22, 0.78, 1.58] : [1.32, 0.62, 0.09];
+      const cTop = isPhase2 ? [1.18, 1.62, 1.92] : [1.75, 1.56, 0.96];
+      const bBase = isPhase2 ? [0.28, 0.68, 1.45] : [1.25, 0.52, 0.14];
 
       const syOff = Math.floor(t * 28) % 64;
       const sxOff = Math.floor(t * 4.5) % 74;
@@ -1629,7 +1651,10 @@
 
     renderFrame(tRaw) {
       const { W, H, N, W2, H2, N2, W4, H4, N4, ox, oy, winBounds } = this;
-      const t = ((tRaw % LOOP) + LOOP) % LOOP;
+      const cycLen = LOOP * 2;
+      const cyc = ((tRaw % cycLen) + cycLen) % cycLen;
+      const isPhase2 = cyc >= LOOP;
+      const t = isPhase2 ? (cyc - LOOP) : cyc;
       this._composeStockings(t);
 
       this._gHalf.fill(0);
@@ -1646,13 +1671,16 @@
         if (lt.kind === "flame") {
           mod = 0.92 + 0.07 * Math.sin(t * 8.4 + lt.phase) + 0.04 * Math.sin(t * 15.7 + lt.phase * 1.7);
         } else {
-          mod = (0.90 + 0.10 * Math.sin(t * 2.8 + lt.phase * 2.1)) * beatPulse;
+          const pat = isPhase2
+            ? (0.54 + 0.56 * Math.sin(lt.yi * 0.09 - t * 3.8 + lt.xi * 0.03))
+            : (0.90 + 0.10 * Math.sin(t * 2.8 + lt.phase * 2.1));
+          mod = pat * beatPulse;
         }
         const w = onW * mod;
         lt._w = w;
         if (w <= 0.005 || lt.bx < 0 || lt.bx >= W || lt.by < 0 || lt.by >= H) continue;
 
-        const c = lt.frostCol;
+        const c = isPhase2 ? lt.candyCol : lt.frostCol;
         const pw = w * lt.power;
         const i2 = (Math.min(H2 - 1, lt.by >> 1) * W2 + Math.min(W2 - 1, lt.bx >> 1)) * 3;
         const i4 = (Math.min(H4 - 1, lt.by >> 2) * W4 + Math.min(W4 - 1, lt.bx >> 2)) * 3;
@@ -1676,7 +1704,7 @@
       for (let i = 0; i < N2 * 3; i++) this._upMidHalf[i] += this._nearHalf[i] * 0.78;
       upsample2x(this._upMidHalf, W2, H2, this._diffFull, W, H);
 
-      const amb = this.frostAmb;
+      const amb = isPhase2 ? this.goldAmb : this.frostAmb;
       const albW = this._albWork, dif = this._diffFull, emis = this.emisBase, hdr = this._hdr;
       for (let i = 0; i < N; i++) {
         const vig = this.vignette[i], i3 = i * 3;
@@ -1690,7 +1718,9 @@
       const starOn = Math.max(0, Math.min(1, (t - GROUP_WINDOWS["the star"][0]) / 0.25));
       if (starOn > 0) {
         const mul = starOn * (0.94 + 0.08 * Math.sin((2 * Math.PI * t) / BEAT_SEC));
-        const sr = 1.22 * mul, sg = 1.32 * mul, sb = 1.55 * mul;
+        const sr = (isPhase2 ? 1.48 : 1.22) * mul;
+        const sg = (isPhase2 ? 1.14 : 1.32) * mul;
+        const sb = (isPhase2 ? 0.34 : 1.55) * mul;
         for (let i = 0; i < N; i++) {
           if (this.starMask[i]) {
             const i3 = i * 3;
@@ -1705,13 +1735,13 @@
         }
       }
 
-      this._renderFire(t);
+      this._renderFire(t, isPhase2);
 
       // Pinpoint bulb/flame/star emissive cores
       for (let i = 0; i < this.lights.length; i++) {
         const lt = this.lights[i], w = lt._w;
         if (w <= 0.005) continue;
-        const c = lt.frostCol;
+        const c = isPhase2 ? lt.candyCol : lt.frostCol;
         const cr = c[0] * w, cg = c[1] * w, cb = c[2] * w;
         this._addHdrBuf(lt.bx, lt.by, cr * 1.45, cg * 1.45, cb * 1.45);
         if (lt.kind === "flame") {
@@ -1727,51 +1757,92 @@
         }
       }
 
-      // Outdoor window Aurora ribbons, Winter Frost filigree, and Blizzard snowstorm
+      // Outdoor window: Loop 1 (Aurora + Frost + Blizzard) | Loop 2 (Santa sleigh + gentle snow)
       const wy0 = Math.max(0, Math.floor(winBounds.y0 + oy));
       const wy1 = Math.min(H, Math.ceil(winBounds.y1 + oy));
       const wx0 = Math.max(0, Math.floor(winBounds.x0 + ox));
       const wx1 = Math.min(W, Math.ceil(winBounds.x1 + ox));
-      const wySkyEnd = Math.min(wy1, 145 + oy);
-      for (let py = wy0; py < wySkyEnd; py++) {
-        const sy = py - oy;
-        for (let px = wx0; px < wx1; px++) {
-          const i = py * W + px;
-          if (this.windowSkyOnly[i]) {
-            const sx = px - ox;
-            const y1 = 54 + 12 * Math.sin(sx * 0.12 + t * 0.9) + 4 * Math.sin(sx * 0.24 - t * 0.55);
-            const d1 = sy - y1;
-            const b1 = d1 < 0 ? Math.exp(-((d1 / 17) ** 2)) : Math.exp(-((d1 / 7) ** 2));
-            const y2 = 76 + 10 * Math.cos(sx * 0.095 - t * 0.7) + 4 * Math.sin(sx * 0.21 + t * 0.85);
-            const d2 = sy - y2;
-            const b2 = d2 < 0 ? Math.exp(-((d2 / 16) ** 2)) : Math.exp(-((d2 / 8) ** 2));
-            const b3 = Math.exp(-(((sy - (44 + 8 * Math.sin(sx * 0.15 - t * 0.6))) / 12) ** 2));
-            const ray = 0.58 + 0.42 * Math.sin(sx * 0.42 + t * 2.5 + Math.sin(sy * 0.07));
-            const hi = i * 3;
-            hdr[hi] += (b1 * 0.09 + b2 * 0.18 + b3 * 0.34) * ray;
-            hdr[hi + 1] += (b1 * 0.64 + b2 * 0.34 + b3 * 0.14) * ray;
-            hdr[hi + 2] += (b1 * 0.36 + b2 * 0.62 + b3 * 0.48) * ray;
+      if (!isPhase2) {
+        const wySkyEnd = Math.min(wy1, 145 + oy);
+        for (let py = wy0; py < wySkyEnd; py++) {
+          const sy = py - oy;
+          for (let px = wx0; px < wx1; px++) {
+            const i = py * W + px;
+            if (this.windowSkyOnly[i]) {
+              const sx = px - ox;
+              const y1 = 54 + 12 * Math.sin(sx * 0.12 + t * 0.9) + 4 * Math.sin(sx * 0.24 - t * 0.55);
+              const d1 = sy - y1;
+              const b1 = d1 < 0 ? Math.exp(-((d1 / 17) ** 2)) : Math.exp(-((d1 / 7) ** 2));
+              const y2 = 76 + 10 * Math.cos(sx * 0.095 - t * 0.7) + 4 * Math.sin(sx * 0.21 + t * 0.85);
+              const d2 = sy - y2;
+              const b2 = d2 < 0 ? Math.exp(-((d2 / 16) ** 2)) : Math.exp(-((d2 / 8) ** 2));
+              const b3 = Math.exp(-(((sy - (44 + 8 * Math.sin(sx * 0.15 - t * 0.6))) / 12) ** 2));
+              const ray = 0.58 + 0.42 * Math.sin(sx * 0.42 + t * 2.5 + Math.sin(sy * 0.07));
+              const hi = i * 3;
+              hdr[hi] += (b1 * 0.09 + b2 * 0.18 + b3 * 0.34) * ray;
+              hdr[hi + 1] += (b1 * 0.64 + b2 * 0.34 + b3 * 0.14) * ray;
+              hdr[hi + 2] += (b1 * 0.36 + b2 * 0.62 + b3 * 0.48) * ray;
+            }
+          }
+        }
+        for (let py = wy0; py < wy1; py++) {
+          const sy = py - oy;
+          for (let px = wx0; px < wx1; px++) {
+            const i = py * W + px;
+            const fr = this.windowFrost[i];
+            if (fr > 0.04) {
+              const sx = px - ox;
+              const mist = 0.14 * Math.max(0, Math.sin(sx * 0.16 + sy * 0.12 - t * 4.5));
+              const k = fr * 0.56 + mist;
+              const hi = i * 3;
+              hdr[hi] += 0.36 * k; hdr[hi + 1] += 0.54 * k; hdr[hi + 2] += 0.78 * k;
+            }
+          }
+        }
+      } else {
+        if (t >= 1.2) {
+          const santaU = ((t - 1.2) % 4.6) / 4.6;
+          const sSpan = Math.max(46, winBounds.x1 - winBounds.x0 + 22);
+          const sxs = (winBounds.x1 + 10) - santaU * sSpan;
+          const sys = 54 - 5 * Math.sin(santaU * Math.PI);
+          for (let tr = 6; tr < 20; tr++) {
+            const tx = Math.round(sxs + tr) + ox;
+            const ty = Math.round(sys + Math.sin(tr * 0.7 + t * 8) * 1.1) + oy;
+            if (ty >= wy0 && ty < Math.min(wy1, 130 + oy) && tx >= wx0 && tx < wx1 && this.windowSkyOnly[ty * W + tx]) {
+              const k = 0.82 * (1 - (tr - 5) / 15);
+              this._addHdrBuf(tx, ty, 1.55 * k, 1.24 * k, 0.44 * k);
+            }
+          }
+          const sleighPix = [
+            // Golden runners & reins
+            [0,2,1.62,1.28,0.42],[1,2,1.62,1.28,0.42],[2,2,1.62,1.28,0.42],[3,2,1.62,1.28,0.42],[4,2,1.62,1.28,0.42],[5,1,1.62,1.28,0.42],
+            [0,0,1.45,1.15,0.42],[-1,0,1.45,1.15,0.42],[-2,0,1.45,1.15,0.42],[-5,0,1.45,1.15,0.42],
+            // Red sleigh body & Santa suit
+            [1,1,1.72,0.22,0.20],[2,1,1.72,0.22,0.20],[3,1,1.72,0.22,0.20],[4,1,1.72,0.22,0.20],[4,0,1.72,0.22,0.20],[1,0,1.72,0.22,0.20],
+            [2,0,1.65,0.22,0.20],[3,-1,1.65,0.22,0.20],[2,-2,1.70,0.22,0.20],
+            // White beard & hat pom
+            [2,-1,1.55,1.52,1.46],[3,0,1.55,1.52,1.46],[3,-2,1.55,1.52,1.46],
+            // Two golden-brown reindeer + antlers
+            [-4,1,1.35,0.92,0.44],[-3,1,1.35,0.92,0.44],[-3,0,1.35,0.92,0.44],[-4,-1,1.35,0.92,0.44],[-3,-1,1.35,0.92,0.44],[-3,-2,1.15,0.88,0.50],
+            [-8,0,1.42,0.98,0.46],[-7,0,1.42,0.98,0.46],[-6,0,1.42,0.98,0.46],[-7,1,1.42,0.98,0.46],[-8,-1,1.42,0.98,0.46],[-9,-1,1.42,0.98,0.46],[-8,-2,1.15,0.88,0.50],
+            // Glowing Rudolph nose
+            [-10,-1,1.92,0.22,0.18],
+          ];
+          for (const [dx, dy, sr, sg, sb] of sleighPix) {
+            const px = Math.round(sxs + dx) + ox, py = Math.round(sys + dy) + oy;
+            if (py >= wy0 && py < Math.min(wy1, 130 + oy) && px >= wx0 && px < wx1 && this.windowSkyOnly[py * W + px]) {
+              const hi = (py * W + px) * 3;
+              hdr[hi] = sr; hdr[hi + 1] = sg; hdr[hi + 2] = sb;
+            }
           }
         }
       }
-      for (let py = wy0; py < wy1; py++) {
-        const sy = py - oy;
-        for (let px = wx0; px < wx1; px++) {
-          const i = py * W + px;
-          const fr = this.windowFrost[i];
-          if (fr > 0.04) {
-            const sx = px - ox;
-            const mist = 0.14 * Math.max(0, Math.sin(sx * 0.16 + sy * 0.12 - t * 4.5));
-            const k = fr * 0.56 + mist;
-            const hi = i * 3;
-            hdr[hi] += 0.36 * k; hdr[hi + 1] += 0.54 * k; hdr[hi + 2] += 0.78 * k;
-          }
-        }
-      }
-      const spMul = 2.65, vxBias = -14.5;
+
+      const spMul = isPhase2 ? 1.0 : 2.65, vxBias = isPhase2 ? 0.0 : -14.5;
       const winH = Math.max(20, winBounds.y1 - winBounds.y0), winW = Math.max(10, winBounds.x1 - winBounds.x0);
       for (let i = 0; i < this.snowflakes.length; i++) {
         const sf = this.snowflakes[i];
+        if (isPhase2 && (!sf[5] || (i & 1))) continue;
         const py = Math.round(winBounds.y0 + (((sf[1] - winBounds.y0 + t * sf[2] * spMul) % winH) + winH) % winH) + oy;
         const px = Math.round(winBounds.x0 + (((sf[0] - winBounds.x0 + t * (sf[3] + vxBias) + 2.8 * Math.sin(t * 1.8 + sf[4])) % winW) + winW) % winW) + ox;
         if (py >= 0 && py < H && px >= 0 && px < W && this.windowPaneOpen[py * W + px]) {
@@ -1780,14 +1851,14 @@
           if (hdr[hi] < r) hdr[hi] = r;
           if (hdr[hi + 1] < g) hdr[hi + 1] = g;
           if (hdr[hi + 2] < b) hdr[hi + 2] = b;
-          if (sf[5] && px + 1 < wx1 && py > wy0 && this.windowPaneOpen[(py - 1) * W + (px + 1)]) {
+          if (!isPhase2 && sf[5] && px + 1 < wx1 && py > wy0 && this.windowPaneOpen[(py - 1) * W + (px + 1)]) {
             const si = ((py - 1) * W + (px + 1)) * 3;
             hdr[si] += 0.24; hdr[si + 1] += 0.30; hdr[si + 2] += 0.38;
           }
         }
       }
 
-      // Ambient mug steam, breathing cat, fireflies, winter frost crystals, tree bauble glints, greeting
+      // Ambient mug steam, breathing cat, Phase 1 (Fireflies + Frost Crystals) / Phase 2 (Golden Stardust), bauble glints, greeting
       const fireProg = t >= GROUP_WINDOWS["the fire"][0] ? smooth((t - GROUP_WINDOWS["the fire"][0]) / 0.85) : 0;
       if (fireProg > 0.15 || t > 2.5) {
         const sl = 0.35 + 0.55 * fireProg;
@@ -1799,26 +1870,45 @@
       const breath = 0.5 + 0.5 * Math.sin(t * 1.45);
       this._addHdr(121, 238, 0.10 * breath, 0.05 * breath, 0.02 * breath);
       this._addHdr(122, 238, 0.10 * breath, 0.05 * breath, 0.02 * breath);
-      const ffFade = smooth((t - 1.2) / 2.2);
-      for (const ff of this.fireflies) {
-        const fx = Math.round(ff[0] + ff[2] * Math.sin(t * ff[3] + ff[4]));
-        const fy = Math.round(ff[1] + ff[2] * 0.55 * Math.cos(t * ff[3] * 1.3 + ff[4] * 1.7));
-        const p = (0.35 + 0.75 * (0.5 + 0.5 * Math.sin(t * 3.1 + ff[4] * 3)) ** 2) * ffFade;
-        if (p > 0.02) {
-          this._addHdr(fx, fy, 0.85 * p * 1.55, 1.52 * p * 1.55, 1.88 * p * 1.55);
-          for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) {
-            this._addHdr(fx + d[0], fy + d[1], 0.85 * p * 0.55, 1.52 * p * 0.55, 1.88 * p * 0.55);
+
+      if (!isPhase2) {
+        const ffFade = smooth((t - 1.2) / 2.2);
+        for (const ff of this.fireflies) {
+          const fx = Math.round(ff[0] + ff[2] * Math.sin(t * ff[3] + ff[4]));
+          const fy = Math.round(ff[1] + ff[2] * 0.55 * Math.cos(t * ff[3] * 1.3 + ff[4] * 1.7));
+          const p = (0.35 + 0.75 * (0.5 + 0.5 * Math.sin(t * 3.1 + ff[4] * 3)) ** 2) * ffFade;
+          if (p > 0.02) {
+            this._addHdr(fx, fy, 0.85 * p * 1.55, 1.52 * p * 1.55, 1.88 * p * 1.55);
+            for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) {
+              this._addHdr(fx + d[0], fy + d[1], 0.85 * p * 0.55, 1.52 * p * 0.55, 1.88 * p * 0.55);
+            }
+          }
+        }
+        for (const fc of this.frostCrystals) {
+          const spk = Math.max(0, Math.sin(t * 3.2 + fc[2]) - 0.35) * 1.65;
+          if (spk > 0.04) {
+            const cx = Math.round(fc[0]), cy = Math.round(fc[1]);
+            this._addHdr(cx, cy, 0.85 * spk, 1.18 * spk, 1.52 * spk);
+            for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) this._addHdr(cx + d[0], cy + d[1], 0.32 * spk, 0.48 * spk, 0.68 * spk);
+          }
+        }
+      } else {
+        const gdFade = smooth((t - 1.0) / 2.2);
+        const syLow = Math.min(40, this.syMin + 36), sySpan = Math.max(185, this.syMax - syLow - 38);
+        for (let gi = 0; gi < this.goldStardust.length; gi++) {
+          const gd = this.goldStardust[gi];
+          const dy = Math.round(syLow + ((((gd[1] - syLow - t * gd[2]) % sySpan) + sySpan) % sySpan));
+          const dx = Math.round(gd[0] + 3.2 * Math.sin(t * 0.95 + gd[3]));
+          const tw = (0.28 + 0.72 * Math.max(0, Math.sin(t * 2.8 + gd[3]))) * gdFade;
+          if (tw > 0.04) {
+            this._addHdr(dx, dy, 1.48 * tw, 1.14 * tw, 0.38 * tw);
+            if ((gi & 3) === 0 && tw > 0.55) {
+              for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) this._addHdr(dx + d[0], dy + d[1], 0.52 * tw, 0.39 * tw, 0.14 * tw);
+            }
           }
         }
       }
-      for (const fc of this.frostCrystals) {
-        const spk = Math.max(0, Math.sin(t * 3.2 + fc[2]) - 0.35) * 1.65;
-        if (spk > 0.04) {
-          const cx = Math.round(fc[0]), cy = Math.round(fc[1]);
-          this._addHdr(cx, cy, 0.85 * spk, 1.18 * spk, 1.52 * spk);
-          for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) this._addHdr(cx + d[0], cy + d[1], 0.32 * spk, 0.48 * spk, 0.68 * spk);
-        }
-      }
+
       const roomLit = smooth((t - 4.0) / 5.0);
       if (roomLit > 0.25) {
         const gps = [[166, 92], [182, 118], [150, 142], [192, 162], [168, 174]];
@@ -1845,9 +1935,19 @@
             const flash = 1 + 0.72 * Math.sin(u * Math.PI);
             const y0 = g.y0 + Math.round((1 - uS) * 2) + oy;
             const x0 = g.x0 + ox;
-            const sheen = 1 + 0.42 * Math.exp(-(((g.x0 + g.gw * 0.5 - swX) / 14) ** 2));
+            const goldWave = Math.exp(-(((g.x0 + g.gw * 0.5 - swX) / 14) ** 2));
+            const sheen = 1 + 0.42 * goldWave;
             const aMul = uS * lFade * flash * sheen;
-            const c0 = 1.05, c1 = 1.32, c2 = 1.62;
+            let c0, c1, c2;
+            if (isPhase2) {
+              const baseC = (g.idx % 2 === 0) ? [1.58, 0.24, 0.26] : [1.52, 1.46, 1.36];
+              const gMix = 0.35 * goldWave;
+              c0 = baseC[0] * (1 - gMix) + 1.62 * gMix;
+              c1 = baseC[1] * (1 - gMix) + 1.28 * gMix;
+              c2 = baseC[2] * (1 - gMix) + 0.40 * gMix;
+            } else {
+              c0 = 1.05; c1 = 1.32; c2 = 1.62;
+            }
 
             for (let r = 0; r < g.gh; r++) {
               const py = y0 + r;
@@ -1866,11 +1966,12 @@
           }
           const stU = smooth((t - 16.30) / 0.45) * lFade;
           if (stU > 0.02) {
+            const sc0 = isPhase2 ? 1.56 : 1.18, sc1 = isPhase2 ? 1.24 : 1.40, sc2 = isPhase2 ? 0.44 : 1.68;
             [[102, 255], [186, 255]].forEach((pt, k) => {
               const tw = (0.65 + 0.35 * Math.sin(t * 4.2 + k * 2.1)) * stU;
-              this._addHdr(pt[0], pt[1], 1.18 * tw * 1.15, 1.40 * tw * 1.15, 1.68 * tw * 1.15);
+              this._addHdr(pt[0], pt[1], sc0 * tw * 1.15, sc1 * tw * 1.15, sc2 * tw * 1.15);
               for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) {
-                this._addHdr(pt[0] + d[0], pt[1] + d[1], 1.18 * tw * 0.45, 1.40 * tw * 0.45, 1.68 * tw * 0.45);
+                this._addHdr(pt[0] + d[0], pt[1] + d[1], sc0 * tw * 0.45, sc1 * tw * 0.45, sc2 * tw * 0.45);
               }
             });
           }
@@ -2152,7 +2253,9 @@
     } else if (k === "r") {
       animT = 0; paused = false;
     } else if (k === "n") {
-      animT = 16.2;
+      const inFinale = (animT % LOOP) >= 16.0;
+      const nextPhase2 = inFinale ? (animT < LOOP) : (animT >= LOOP);
+      animT = (nextPhase2 ? LOOP : 0) + 16.2;
     } else if (k === "m") {
       isMuted = !isMuted;
       if (masterGain) masterGain.gain.value = isMuted ? 0 : 0.85;
@@ -2166,7 +2269,7 @@
     const dt = Math.min((now - prev) / 1000, 0.10);
     prev = now;
     if (!paused) {
-      animT = (animT + dt) % LOOP;
+      animT = (animT + dt) % (LOOP * 2);
     }
 
     room.renderFrame(animT);

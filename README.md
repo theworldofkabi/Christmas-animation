@@ -5,8 +5,9 @@ Full-screen responsive **3×3 phosphor dot-matrix** procedural Christmas living 
 ## Features
 
 - **Procedural Cozy Fireplace Room:** Stone chimney breast, brick firebox with turbulent hearth flames, mantel, lanterns, candles, crimson-bow wreath, pine garland, swaying snowflake stockings with tucked candy cane, 7-tier decorated tree with presents & star topper, little potted tree, curled breathing tabby cat, steaming cocoa mug, and a 6-pane moonlit winter window.
-- **Winter Frost Lighting & Greeting:** Over `370` frosted crystal lights ignite in sequence across the `20.2s` loop, culminating in an animated glowing frosted **"MERRY CHRISTMAS"** dot-matrix greeting over the hearth rug.
-- **Always-Active Atmosphere:** Northern Lights **Aurora Borealis** ribbons and swirling **Blizzard** snowstorm outside the frosted window panes, floating icy-cyan **Fireflies**, and sparkling **Winter Frost** crystal glints across the tree, wreath, and garland — displayed full-screen edge-to-edge with zero bottom control clutter.
+- **Two Alternating Animation Cycles (Zero UI Clutter):**
+  - **Cycle 1 (`0s – 20.2s`):** Northern Lights **Aurora Borealis**, swirling **Blizzard** snowstorm, icy-cyan **Fireflies**, and **Winter Frost** crystal bulbs, frost crystals, cozy ember flames, and frosted **MERRY CHRISTMAS** greeting.
+  - **Cycle 2 (`20.2s – 40.4s`):** **Santa's sleigh & reindeer** gliding across the winter sky with stardust trail, **Candy Cane** alternating red & peppermint-white bulbs and greeting, **Golden Wave** cascading light motion with warm gold ambiance & drifting golden stardust sparkles, and vivid cobalt **Blue Fire** in the hearth — before looping seamlessly back to Cycle 1.
 - **Pure Synthesized Christmas Music:** Built-in stereo chime, celesta, harp arpeggio, and warm string synthesis with zero external audio assets required.
 
 ## Run in Browser / Vercel
@@ -27,5 +28,5 @@ python christmas_room_animation.py
 | `Click / Tap` | Start or resume pure synthesized Christmas music in the browser |
 | `Space` | Pause or resume playback |
 | `M` | Mute or unmute Christmas music |
-| `N` / `R` | Jump to Finale / Replay sequence from dark |
+| `N` / `R` | Jump to Finale / Replay from Cycle 1 start |
 | `Esc` / `Q` | Quit (desktop app) |

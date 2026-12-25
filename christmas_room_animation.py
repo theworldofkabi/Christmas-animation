@@ -241,11 +241,17 @@ class Room:
         vig_floor = 1.0 - 0.58 * smooth((XX - 145.0) / 110.0) * smooth((YY - 230.0) / 60.0)
         self.vignette = vig_floor.astype(np.float32)
 
-        # Frosted nighttime baseline illumination
+        # Frosted nighttime (Loop 1) + Warm Golden (Loop 2) baseline illumination
         moon_bounce = rgb(0.025, 0.035, 0.065)[None, None, :] * (
             np.exp(-((XX - 226.0) ** 2 / 3600.0 + (YY - 120.0) ** 2 / 7500.0))[:, :, None]
         )
+        warm_glow = np.exp(-(((XX - 120.0) ** 2 + (YY - 140.0) ** 2) / 32000.0))[:, :, None]
         self.frost_amb = (rgb(0.048, 0.070, 0.135)[None, None, :] + moon_bounce * 1.45).astype(np.float32)
+        self.gold_amb = (
+            rgb(0.086, 0.072, 0.062)[None, None, :]
+            + rgb(0.034, 0.026, 0.012)[None, None, :] * warm_glow
+            + rgb(0.022, 0.020, 0.032)[None, None, :] * (np.exp(-((XX - 226.0) ** 2 / 4800.0 + (YY - 115.0) ** 2 / 9500.0))[:, :, None])
+        ).astype(np.float32)
 
         # Precompute fire bounce * vignette together & fast scroll-tile fire turbulence
         bounce = np.where(self.firebox_interior, bounce * 1.45, bounce) * vig_floor
@@ -273,10 +279,11 @@ class Room:
         self._tight_bloom = np.zeros((H, W, 3), dtype=np.float32)
         self._ldr = np.zeros((H, W, 3), dtype=np.float32)
 
-        # Active atmosphere: Aurora + Blizzard + Fireflies + Winter Frost
+        # Atmosphere particles: Loop 1 (Aurora + Blizzard + Fireflies + Frost) | Loop 2 (Santa + Candy + Golden + Blue Fire)
         self.snowflakes = self._init_snow(220)
         self.fireflies = self._init_fireflies(28)
         self._frost_crystals = self._init_frost_crystals(26)
+        self._gold_stardust = self._init_gold_stardust(36)
         self._build_greeting_overlay()
         self._prepare_light_arrays()
 
@@ -1255,13 +1262,17 @@ class Room:
         self.lt_yi4 = np.clip(self.lt_yi // 4, 0, H4 - 1)
 
         frost_cols = np.array([lt["col"] for lt in self.lights], dtype=np.float32)
+        candy_cols = frost_cols.copy()
         for i, lt in enumerate(self.lights):
             grp = lt["group"]
             if lt["kind"] == "bulb" and grp in ("tree lights", "garland", "wreath", "little trees", "red lights"):
                 frost_cols[i] = np.array([0.82, 1.18, 1.52], dtype=np.float32) if i % 3 == 0 else np.array([1.28, 1.32, 1.40], dtype=np.float32)
+                candy_cols[i] = np.array([1.68, 0.20, 0.22], dtype=np.float32) if i % 2 == 0 else np.array([1.54, 1.48, 1.38], dtype=np.float32)
             elif lt["kind"] == "star":
                 frost_cols[i] = np.array([1.45, 1.58, 1.85], dtype=np.float32)
-        self.lt_cols = frost_cols
+                candy_cols[i] = np.array([1.72, 1.36, 0.36], dtype=np.float32)
+        self.lt_cols_frost = frost_cols
+        self.lt_cols_candy = candy_cols
         self.lt_order_norm = np.array([lt["order_key"] for lt in self.lights], dtype=np.float32)
 
         self.lt_power = np.array([lt["power"] for lt in self.lights], dtype=np.float32)
@@ -1317,6 +1328,18 @@ class Room:
                 out.append((float(6.0 + rng.uniform(0.0, 124.0)), float(105.0 + rng.uniform(0.0, 11.0)), float(rng.uniform(0.0, 6.283))))
         return out
 
+    def _init_gold_stardust(self, count: int) -> List[Tuple[float, float, float, float]]:
+        rng = np.random.default_rng(2026)
+        return [
+            (
+                float(rng.uniform(22.0, 204.0)),
+                float(rng.uniform(40.0, 224.0)),
+                float(rng.uniform(1.9, 4.5)),
+                float(rng.uniform(0.0, 6.283)),
+            )
+            for _ in range(count)
+        ]
+
     def _compose_stockings(self, t: float, alb: np.ndarray) -> None:
         """Fast bounding-box restore & affine sway for stockings only (~15x less copy)."""
         sy0, sy1, sx0, sx1 = self._stock_box
@@ -1351,8 +1374,8 @@ class Room:
             dst_alb[vis] = col_w[vis]
             dst_dep[vis] = spec["z"]
 
-    def _render_fire(self, t: float, hdr: np.ndarray, bounce_irrad: np.ndarray) -> None:
-        """Render swirling roaring firebox flames over a blazing coal bed."""
+    def _render_fire(self, t: float, hdr: np.ndarray, bounce_irrad: np.ndarray, is_phase2: bool = False) -> None:
+        """Render swirling roaring firebox flames over a blazing coal bed (orange Loop 1 / Blue Fire Loop 2)."""
         t_fire_start = GROUP_WINDOWS["the fire"][0]
         fire_level = float(smooth((t - t_fire_start) / 0.85)) if t >= t_fire_start else 0.0
         if fire_level <= 0.01:
@@ -1387,10 +1410,16 @@ class Room:
         ember_band = self._fire_ember * (0.98 + 0.12 * math.sin(t * 5.4))
         heat = np.clip(flame_density * 0.96 + ember_band * 1.32 * min(fire_level, 1.15), 0.0, 1.50)
 
-        c_low = rgb(0.95, 0.14, 0.02)
-        c_mid = rgb(1.32, 0.62, 0.09)
-        c_top = rgb(1.75, 1.56, 0.96)
-        bounce_base = rgb(1.25, 0.52, 0.14)
+        if is_phase2:
+            c_low = rgb(0.06, 0.22, 1.05)
+            c_mid = rgb(0.22, 0.78, 1.58)
+            c_top = rgb(1.18, 1.62, 1.92)
+            bounce_base = rgb(0.28, 0.68, 1.45)
+        else:
+            c_low = rgb(0.95, 0.14, 0.02)
+            c_mid = rgb(1.32, 0.62, 0.09)
+            c_top = rgb(1.75, 1.56, 0.96)
+            bounce_base = rgb(1.25, 0.52, 0.14)
 
         t1 = np.clip(heat * 1.72, 0.0, 1.0)[:, :, None]
         t2 = np.clip((heat - 0.56) * 1.75, 0.0, 1.0)[:, :, None]
@@ -1414,47 +1443,74 @@ class Room:
         # Apply fire bounce only in rows y >= 108 where fire_bounce_mask > 0
         bounce_irrad[108:] += self.fire_bounce_mask[108:, :, None] * fire_bounce[None, None, :]
 
-    def _render_window_extras(self, t: float, hdr: np.ndarray) -> None:
-        """Render Aurora Borealis, Winter Frost glass glints, and swirling Blizzard snow."""
-        y0, y1, x0, x1 = 28, 134, 207, W
-        sky_sub = self.window_sky_only[y0:y1, x0:x1]
-        xx = XX[y0:y1, x0:x1]
-        yy = YY[y0:y1, x0:x1]
-        y_b1 = 54.0 + 12.0 * np.sin(xx * 0.12 + t * 0.9) + 4.0 * np.sin(xx * 0.24 - t * 0.55)
-        d1 = yy - y_b1
-        band1 = np.where(d1 < 0.0, np.exp(-((d1 / 17.0) ** 2)), np.exp(-((d1 / 7.0) ** 2)))
-        y_b2 = 76.0 + 10.0 * np.cos(xx * 0.095 - t * 0.7) + 4.0 * np.sin(xx * 0.21 + t * 0.85)
-        d2 = yy - y_b2
-        band2 = np.where(d2 < 0.0, np.exp(-((d2 / 16.0) ** 2)), np.exp(-((d2 / 8.0) ** 2)))
-        band3 = np.exp(-(((yy - (44.0 + 8.0 * np.sin(xx * 0.15 - t * 0.6))) / 12.0) ** 2))
-        shimmer = 0.58 + 0.42 * np.sin(xx * 0.42 + t * 2.5 + np.sin(yy * 0.07))
-        aur = (
-            band1[:, :, None] * shimmer[:, :, None] * rgb(0.09, 0.64, 0.36)[None, None, :]
-            + band2[:, :, None] * shimmer[:, :, None] * rgb(0.18, 0.34, 0.62)[None, None, :]
-            + band3[:, :, None] * shimmer[:, :, None] * rgb(0.34, 0.14, 0.48)[None, None, :]
-        )
-        sub_h = hdr[y0:y1, x0:x1]
-        sub_h[sky_sub] += aur[sky_sub]
+    def _render_window_extras(self, t: float, hdr: np.ndarray, is_phase2: bool = False) -> None:
+        """Render Loop 1 (Aurora + Frost + Blizzard) or Loop 2 (Santa sleigh + gentle snow)."""
+        if not is_phase2:
+            y0, y1, x0, x1 = 28, 134, 207, W
+            sky_sub = self.window_sky_only[y0:y1, x0:x1]
+            xx = XX[y0:y1, x0:x1]
+            yy = YY[y0:y1, x0:x1]
+            y_b1 = 54.0 + 12.0 * np.sin(xx * 0.12 + t * 0.9) + 4.0 * np.sin(xx * 0.24 - t * 0.55)
+            d1 = yy - y_b1
+            band1 = np.where(d1 < 0.0, np.exp(-((d1 / 17.0) ** 2)), np.exp(-((d1 / 7.0) ** 2)))
+            y_b2 = 76.0 + 10.0 * np.cos(xx * 0.095 - t * 0.7) + 4.0 * np.sin(xx * 0.21 + t * 0.85)
+            d2 = yy - y_b2
+            band2 = np.where(d2 < 0.0, np.exp(-((d2 / 16.0) ** 2)), np.exp(-((d2 / 8.0) ** 2)))
+            band3 = np.exp(-(((yy - (44.0 + 8.0 * np.sin(xx * 0.15 - t * 0.6))) / 12.0) ** 2))
+            shimmer = 0.58 + 0.42 * np.sin(xx * 0.42 + t * 2.5 + np.sin(yy * 0.07))
+            aur = (
+                band1[:, :, None] * shimmer[:, :, None] * rgb(0.09, 0.64, 0.36)[None, None, :]
+                + band2[:, :, None] * shimmer[:, :, None] * rgb(0.18, 0.34, 0.62)[None, None, :]
+                + band3[:, :, None] * shimmer[:, :, None] * rgb(0.34, 0.14, 0.48)[None, None, :]
+            )
+            sub_h = hdr[y0:y1, x0:x1]
+            sub_h[sky_sub] += aur[sky_sub]
 
-        for fx, fy in ((210, 31), (221, 30), (226, 31), (238, 30), (210, 81), (226, 81), (210, 131)):
-            if self.window_pane_open[fy, fx]:
-                hdr[fy, fx] += rgb(0.55, 0.72, 0.96) * (0.60 + 0.35 * math.sin(t * 3.1 + fx))
+            for fx, fy in ((210, 31), (221, 30), (226, 31), (238, 30), (210, 81), (226, 81), (210, 131)):
+                if self.window_pane_open[fy, fx]:
+                    hdr[fy, fx] += rgb(0.55, 0.72, 0.96) * (0.60 + 0.35 * math.sin(t * 3.1 + fx))
+        else:
+            if t >= 1.2:
+                santa_u = ((t - 1.2) % 4.6) / 4.6
+                sx_sleigh = 250.0 - santa_u * 48.0
+                sy_sleigh = 54.0 - 5.0 * math.sin(santa_u * math.pi)
+                for tr in range(6, 20):
+                    tx = int(round(sx_sleigh + tr))
+                    ty = int(round(sy_sleigh + math.sin(tr * 0.7 + t * 8.0) * 1.1))
+                    if 28 <= ty < 126 and 207 <= tx < W and self.window_sky_only[ty, tx]:
+                        hdr[ty, tx] += rgb(1.55, 1.24, 0.44) * (0.82 * (1.0 - (tr - 5) / 15.0))
+                sleigh_pix = (
+                    (0,2,1.62,1.28,0.42),(1,2,1.62,1.28,0.42),(2,2,1.62,1.28,0.42),(3,2,1.62,1.28,0.42),(4,2,1.62,1.28,0.42),(5,1,1.62,1.28,0.42),
+                    (0,0,1.45,1.15,0.42),(-1,0,1.45,1.15,0.42),(-2,0,1.45,1.15,0.42),(-5,0,1.45,1.15,0.42),
+                    (1,1,1.72,0.22,0.20),(2,1,1.72,0.22,0.20),(3,1,1.72,0.22,0.20),(4,1,1.72,0.22,0.20),(4,0,1.72,0.22,0.20),(1,0,1.72,0.22,0.20),
+                    (2,0,1.65,0.22,0.20),(3,-1,1.65,0.22,0.20),(2,-2,1.70,0.22,0.20),
+                    (2,-1,1.55,1.52,1.46),(3,0,1.55,1.52,1.46),(3,-2,1.55,1.52,1.46),
+                    (-4,1,1.35,0.92,0.44),(-3,1,1.35,0.92,0.44),(-3,0,1.35,0.92,0.44),(-4,-1,1.35,0.92,0.44),(-3,-1,1.35,0.92,0.44),(-3,-2,1.15,0.88,0.50),
+                    (-8,0,1.42,0.98,0.46),(-7,0,1.42,0.98,0.46),(-6,0,1.42,0.98,0.46),(-7,1,1.42,0.98,0.46),(-8,-1,1.42,0.98,0.46),(-9,-1,1.42,0.98,0.46),(-8,-2,1.15,0.88,0.50),
+                    (-10,-1,1.92,0.22,0.18),
+                )
+                for dx, dy, sr, sg, sb in sleigh_pix:
+                    px, py = int(round(sx_sleigh + dx)), int(round(sy_sleigh + dy))
+                    if 28 <= py < 126 and 207 <= px < W and self.window_sky_only[py, px]:
+                        hdr[py, px] = rgb(sr, sg, sb)
 
         win_w = 240.0 - 207.0
         win_h = 178.0 - 28.0
-        speed_mul = 2.65
-        vx_bias = -14.5
-        for x0, y0, vy, vx, ph, is_fg in self.snowflakes:
+        speed_mul = 1.0 if is_phase2 else 2.65
+        vx_bias = 0.0 if is_phase2 else -14.5
+        for idx_s, (x0, y0, vy, vx, ph, is_fg) in enumerate(self.snowflakes):
+            if is_phase2 and (not is_fg or (idx_s & 1)):
+                continue
             sy = int(round(28.0 + ((y0 - 28.0 + t * vy * speed_mul) % win_h)))
             sx = int(round(207.0 + ((x0 - 207.0 + t * (vx + vx_bias) + 2.8 * math.sin(t * 1.8 + ph)) % win_w)))
             if 0 <= sy < H and 0 <= sx < W and self.window_pane_open[sy, sx]:
                 col = rgb(0.86, 0.94, 1.08) if is_fg else rgb(0.56, 0.64, 0.78)
                 hdr[sy, sx] = np.maximum(hdr[sy, sx], col)
-                if is_fg and sx + 1 < W and sy > 28 and self.window_pane_open[sy - 1, sx + 1]:
+                if not is_phase2 and is_fg and sx + 1 < W and sy > 28 and self.window_pane_open[sy - 1, sx + 1]:
                     hdr[sy - 1, sx + 1] += rgb(0.24, 0.30, 0.38)
 
-    def _render_greeting(self, t: float, hdr: np.ndarray) -> None:
-        """Render the sequential frosted MERRY CHRISTMAS greeting over the lower hearth rug."""
+    def _render_greeting(self, t: float, hdr: np.ndarray, is_phase2: bool = False) -> None:
+        """Render frosted (Loop 1) or Candy+Gold (Loop 2) MERRY CHRISTMAS greeting over the rug."""
         t_start = 15.95
         if t < t_start or not self._greet_glyphs:
             return
@@ -1463,7 +1519,6 @@ class Room:
             return
 
         sweep_x = 80.0 + ((t - t_start) * 62.0) % 148.0
-        col = rgb(1.05, 1.32, 1.62)
 
         for g in self._greet_glyphs:
             idx = g["idx"]
@@ -1482,14 +1537,21 @@ class Room:
             if x0 < 0 or x0 + gw >= W or y0 < 0 or y0 + gh + 1 >= H:
                 continue
 
-            sheen = 1.0 + 0.42 * math.exp(-(((x0 + gw * 0.5) - sweep_x) / 14.0) ** 2)
+            gold_wave = math.exp(-(((x0 + gw * 0.5) - sweep_x) / 14.0) ** 2)
+            sheen = 1.0 + 0.42 * gold_wave
             alpha = mask * (u_s * loop_fade)
+            if is_phase2:
+                base_c = rgb(1.58, 0.24, 0.26) if (idx % 2 == 0) else rgb(1.52, 1.46, 1.36)
+                g_mix = 0.35 * gold_wave
+                col = base_c * (1.0 - g_mix) + rgb(1.62, 1.28, 0.40) * g_mix
+            else:
+                col = rgb(1.05, 1.32, 1.62)
             glow = col * (flash * sheen)
             hdr[y0 : y0 + gh, x0 : x0 + gw] += alpha[:, :, None] * glow[None, None, :]
 
         stars_u = smooth((t - (t_start + 0.35)) / 0.45) * loop_fade
         if stars_u > 0.02:
-            st_col = rgb(1.18, 1.40, 1.68)
+            st_col = rgb(1.56, 1.24, 0.44) if is_phase2 else rgb(1.18, 1.40, 1.68)
             for k, (sx, sy) in enumerate(((102, 255), (186, 255))):
                 tw = (0.65 + 0.35 * math.sin(t * 4.2 + k * 2.1)) * stars_u
                 sc = st_col * tw
@@ -1497,8 +1559,8 @@ class Room:
                 for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                     hdr[sy + oy, sx + ox] += sc * 0.45
 
-    def _render_ambient_extras(self, t: float, hdr: np.ndarray, fire_on: float) -> None:
-        """Render mug steam, cat breathing, fireflies, frost crystals, bauble glints & greeting."""
+    def _render_ambient_extras(self, t: float, hdr: np.ndarray, fire_on: float, is_phase2: bool = False) -> None:
+        """Render steam, cat breathing, Phase 1/2 atmospheric particles, bauble glints & greeting."""
         if fire_on > 0.15 or t > 2.5:
             steam_lvl = 0.35 + 0.55 * fire_on
             for s in range(6):
@@ -1512,25 +1574,37 @@ class Room:
         hdr[238, 121] += rgb(0.10, 0.05, 0.02) * breath
         hdr[238, 122] += rgb(0.10, 0.05, 0.02) * breath
 
-        ff_col = rgb(0.85, 1.52, 1.88)
-        ff_fade = float(smooth((t - 1.2) / 2.2))
-        for cx_f, cy_f, amp, spd, ph in self.fireflies:
-            fx = int(round(cx_f + amp * math.sin(t * spd + ph)))
-            fy = int(round(cy_f + amp * 0.55 * math.cos(t * spd * 1.3 + ph * 1.7)))
-            pulse = (0.35 + 0.75 * ((0.5 + 0.5 * math.sin(t * 3.1 + ph * 3.0)) ** 2)) * ff_fade
-            if pulse > 0.02 and 12 <= fx < W - 12 and 12 <= fy < H - 12:
-                hdr[fy, fx] += ff_col * (pulse * 1.55)
-                for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                    hdr[fy + oy, fx + ox] += ff_col * (pulse * 0.55)
-
-        for cx_s, cy_s, ph_s in self._frost_crystals:
-            spk = max(0.0, math.sin(t * 3.2 + ph_s) - 0.35) * 1.65
-            if spk > 0.04:
-                ix, iy = int(round(cx_s)), int(round(cy_s))
-                if 1 <= ix < W - 1 and 1 <= iy < H - 1:
-                    hdr[iy, ix] += rgb(0.85, 1.18, 1.52) * spk
+        if not is_phase2:
+            ff_col = rgb(0.85, 1.52, 1.88)
+            ff_fade = float(smooth((t - 1.2) / 2.2))
+            for cx_f, cy_f, amp, spd, ph in self.fireflies:
+                fx = int(round(cx_f + amp * math.sin(t * spd + ph)))
+                fy = int(round(cy_f + amp * 0.55 * math.cos(t * spd * 1.3 + ph * 1.7)))
+                pulse = (0.35 + 0.75 * ((0.5 + 0.5 * math.sin(t * 3.1 + ph * 3.0)) ** 2)) * ff_fade
+                if pulse > 0.02 and 12 <= fx < W - 12 and 12 <= fy < H - 12:
+                    hdr[fy, fx] += ff_col * (pulse * 1.55)
                     for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                        hdr[iy + oy, ix + ox] += rgb(0.32, 0.48, 0.68) * spk
+                        hdr[fy + oy, fx + ox] += ff_col * (pulse * 0.55)
+
+            for cx_s, cy_s, ph_s in self._frost_crystals:
+                spk = max(0.0, math.sin(t * 3.2 + ph_s) - 0.35) * 1.65
+                if spk > 0.04:
+                    ix, iy = int(round(cx_s)), int(round(cy_s))
+                    if 1 <= ix < W - 1 and 1 <= iy < H - 1:
+                        hdr[iy, ix] += rgb(0.85, 1.18, 1.52) * spk
+                        for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                            hdr[iy + oy, ix + ox] += rgb(0.32, 0.48, 0.68) * spk
+        else:
+            gd_fade = float(smooth((t - 1.0) / 2.2))
+            for gi, (gx, gy, gspd, gph) in enumerate(self._gold_stardust):
+                dy = int(round(40.0 + ((gy - 40.0 - t * gspd) % 184.0)))
+                dx = int(round(gx + 3.2 * math.sin(t * 0.95 + gph)))
+                tw = (0.28 + 0.72 * max(0.0, math.sin(t * 2.8 + gph))) * gd_fade
+                if tw > 0.04 and 10 <= dx < W - 10 and 10 <= dy < H - 10:
+                    hdr[dy, dx] += rgb(1.48, 1.14, 0.38) * tw
+                    if (gi & 3) == 0 and tw > 0.55:
+                        for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                            hdr[dy + oy, dx + ox] += rgb(0.52, 0.39, 0.14) * tw
 
         room_lit = float(smooth((t - 4.0) / 5.0))
         if room_lit > 0.25:
@@ -1544,20 +1618,22 @@ class Room:
                     hdr[gy - 1, gx] += gc * 0.45
                     hdr[gy + 1, gx] += gc * 0.45
 
-        self._render_greeting(t, hdr)
+        self._render_greeting(t, hdr, is_phase2)
 
     # ------------------------------------------------------------------
     # Full HDR Frame Synthesis (240x290 -> float32 [0, 1])
     # ------------------------------------------------------------------
     def render_hdr(self, t_raw: float) -> np.ndarray:
         """Render the linear HDR 240x290x3 frame at loop timestamp t_raw."""
-        t = float(t_raw % LOOP)
+        cyc = float(t_raw % (LOOP * 2.0))
+        is_phase2 = cyc >= LOOP
+        t = cyc - LOOP if is_phase2 else cyc
 
         # 1) Fast partial restore & sway of the two stockings
         alb = self._alb_work
         self._compose_stockings(t, alb)
 
-        # 2) Vectorized bulb & flame intensities + 4 fairy-light dance patterns
+        # 2) Vectorized bulb & flame intensities
         dt = t - self.lt_ton
         on_w = np.clip(dt / 0.16, 0.0, 1.0)
         flicker = np.ones(self.lt_count, dtype=np.float32)
@@ -1565,11 +1641,14 @@ class Room:
             fp = self.lt_phase[self.lt_is_flame]
             flicker[self.lt_is_flame] = 0.92 + 0.07 * np.sin(t * 8.4 + fp) + 0.04 * np.sin(t * 15.7 + fp * 1.7)
         beat_pulse = 1.0 + 0.055 * math.sin(2.0 * math.pi * (t / BEAT_SEC))
-        pat = 0.90 + 0.10 * np.sin(t * 2.8 + self.lt_phase * 2.1)
+        if is_phase2:
+            pat = 0.54 + 0.56 * np.sin(self.lt_yi * 0.09 - t * 3.8 + self.lt_xi * 0.03)
+        else:
+            pat = 0.90 + 0.10 * np.sin(t * 2.8 + self.lt_phase * 2.1)
         bulb_mod = pat * beat_pulse
         weights = on_w * np.where(self.lt_is_flame, flicker, bulb_mod)
 
-        lt_cols = self.lt_cols
+        lt_cols = self.lt_cols_candy if is_phase2 else self.lt_cols_frost
 
         # 3) Fast multi-band Gaussian irradiance grids
         g_half = self._grid_half
@@ -1603,7 +1682,7 @@ class Room:
         self._up_mid_half += near_half
         _upsample2x(self._up_mid_half, self._diffuse_full)
 
-        amb = self.frost_amb
+        amb = self.gold_amb if is_phase2 else self.frost_amb
         diffuse = self._diffuse_full
         irrad = self._ldr  # reuse preallocated full-frame buffer for composite irradiance
         np.multiply(diffuse, 0.36, out=irrad)
@@ -1620,7 +1699,7 @@ class Room:
         # Solid 5-point tree topper star & subtle 4-point diffraction cross rays
         star_on = float(np.clip((t - GROUP_WINDOWS["the star"][0]) / 0.25, 0.0, 1.0))
         if star_on > 0.0:
-            star_tint = rgb(1.22, 1.32, 1.55)
+            star_tint = rgb(1.48, 1.14, 0.34) if is_phase2 else rgb(1.22, 1.32, 1.55)
             star_glow = star_tint * (star_on * (0.94 + 0.08 * math.sin(2.0 * math.pi * (t / BEAT_SEC))))
             hdr[self._star_mask] += star_glow
             for k in range(1, 7):
@@ -1633,7 +1712,7 @@ class Room:
         # 5) Dynamic firebox flames & warm hearth bounce (uses pre-vignetted fire_bounce_mask)
         fire_b = self._diffuse_full
         fire_b[108:].fill(0.0)
-        self._render_fire(t, hdr, fire_b)
+        self._render_fire(t, hdr, fire_b, is_phase2)
         hdr[108:] += alb[108:] * fire_b[108:]
 
         # 6) Crisp pinpoint emissive bulb cores & candle flames
@@ -1664,9 +1743,9 @@ class Room:
                     hdr[np.clip(sy + oy, 0, H - 1), np.clip(sx + ox, 0, W - 1)] += sc * 0.60
 
         # 7) Window aurora, shooting stars, snow & interior atmospheric sparkles
-        self._render_window_extras(t, hdr)
+        self._render_window_extras(t, hdr, is_phase2)
         fire_prog = float(smooth((t - GROUP_WINDOWS["the fire"][0]) / 0.85)) if t >= GROUP_WINDOWS["the fire"][0] else 0.0
-        self._render_ambient_extras(t, hdr, fire_prog)
+        self._render_ambient_extras(t, hdr, fire_prog, is_phase2)
 
         # 8) Fast volumetric bloom at 2x resolution + truncated tight sparkle halo
         bright = np.maximum(hdr - 0.58, 0.0, out=self._bright)
@@ -1924,7 +2003,9 @@ def main() -> None:
                         sound.stop()
                         sound.play(loops=-1)
                 elif event.key == pygame.K_n:
-                    anim_t = 16.2
+                    in_finale = (anim_t % LOOP) >= 16.0
+                    next_p2 = (anim_t < LOOP) if in_finale else (anim_t >= LOOP)
+                    anim_t = (LOOP if next_p2 else 0.0) + 16.2
                 elif event.key == pygame.K_m:
                     muted = not muted
                     if sound is not None:
@@ -1934,7 +2015,7 @@ def main() -> None:
                 screen = pygame.display.set_mode((win_w, win_h), pygame.RESIZABLE)
 
         if not paused:
-            anim_t = (anim_t + dt) % LOOP
+            anim_t = (anim_t + dt) % (LOOP * 2.0)
 
         hdr = room.render_hdr(anim_t)
         u8_wh = np.ascontiguousarray((hdr * 255.0).astype(np.uint8).transpose(1, 0, 2))
