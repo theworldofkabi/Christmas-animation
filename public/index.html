@@ -2,30 +2,52 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060609" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
   <title>Christmas Fireplace Room</title>
   <style>
+    :root {
+      --bar-h: 58px;
+      --rail-w: 0px;
+      --gold: #f5e4c0;
+      --gold-border: rgba(215, 168, 86, 0.45);
+      --panel-bg: rgba(14, 14, 22, 0.86);
+    }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     html, body {
       width: 100%;
       height: 100%;
+      height: 100dvh;
       background: #060609;
+      background: radial-gradient(ellipse at 50% 44%, rgba(56, 26, 12, 0.36) 0%, rgba(10, 10, 16, 0.92) 56%, #050508 100%);
       overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       font-family: Consolas, ui-monospace, Menlo, monospace;
       user-select: none;
       -webkit-user-select: none;
-      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    .app {
+      position: relative;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
     }
     .stage {
       position: relative;
+      flex: 0 0 auto;
       display: flex;
       align-items: center;
       justify-content: center;
-      width: min(96vw, calc(96vh * 240 / 290));
-      height: min(96vh, calc(96vw * 290 / 240));
+      width: min(96vw, calc(96dvh * 240 / 290));
+      height: min(96dvh, calc(96vw * 290 / 240));
     }
     canvas#view {
       width: 100%;
@@ -36,48 +58,253 @@
       box-shadow: 0 22px 70px rgba(0, 0, 0, 0.85);
       border-radius: 6px;
       cursor: pointer;
+      touch-action: none;
     }
     .badge {
       position: absolute;
       top: 12px;
       left: 12px;
+      max-width: calc(100% - 24px);
       padding: 8px 12px;
       border-radius: 8px;
-      background: rgba(14, 14, 20, 0.82);
+      background: rgba(14, 14, 20, 0.84);
       border: 1px solid rgba(190, 145, 70, 0.78);
-      color: #f5e4c0;
-      font-size: 12px;
+      color: var(--gold);
+      font-size: clamp(10.5px, 2.8vw, 12px);
       line-height: 1.45;
-      white-space: pre;
+      white-space: pre-wrap;
+      word-break: break-word;
       pointer-events: none;
       opacity: 0;
       transition: opacity 0.25s ease;
+      z-index: 3;
     }
     .audio-pill {
       position: absolute;
       bottom: 14px;
       right: 14px;
-      padding: 6px 11px;
+      padding: 7px 12px;
       border-radius: 999px;
-      background: rgba(16, 16, 24, 0.78);
-      border: 1px solid rgba(215, 168, 86, 0.55);
-      color: #f5e4c0;
+      background: rgba(16, 16, 24, 0.84);
+      border: 1px solid rgba(215, 168, 86, 0.6);
+      color: var(--gold);
+      font-family: inherit;
       font-size: 11px;
       cursor: pointer;
-      opacity: 0.92;
+      opacity: 0.94;
       transition: opacity 0.35s ease;
+      z-index: 4;
     }
     .audio-pill.hidden {
       opacity: 0;
       pointer-events: none;
     }
+    .mobile-dock {
+      position: relative;
+      display: none;
+      flex: 0 0 auto;
+      width: min(96vw, 440px);
+      max-width: calc(100% - 12px);
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      z-index: 5;
+    }
+    .dock-bar {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+      padding: 5px;
+      border-radius: 14px;
+      background: var(--panel-bg);
+      border: 1px solid var(--gold-border);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .dock-bar::-webkit-scrollbar { display: none; }
+    .dock-drawer {
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 0;
+      right: 0;
+      display: none;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 5px;
+      padding: 8px;
+      border-radius: 14px;
+      background: rgba(12, 12, 18, 0.94);
+      border: 1px solid var(--gold-border);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.72);
+      max-height: 45dvh;
+      overflow-y: auto;
+    }
+    .mobile-dock.expanded .dock-drawer { display: flex; }
+    .ctrl-btn {
+      flex: 1 0 auto;
+      min-height: 34px;
+      padding: 6px 8px;
+      border-radius: 999px;
+      border: 1px solid rgba(215, 168, 86, 0.35);
+      background: rgba(28, 24, 22, 0.85);
+      color: var(--gold);
+      font-family: inherit;
+      font-size: 11px;
+      line-height: 1.1;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+    }
+    @media (max-width: 400px) {
+      .ctrl-btn {
+        padding: 6px 6px;
+        font-size: 10.5px;
+      }
+    }
+    .ctrl-btn:active { transform: scale(0.95); }
+    .ctrl-btn.active {
+      background: rgba(190, 128, 42, 0.34);
+      border-color: rgba(245, 200, 110, 0.88);
+      box-shadow: 0 0 10px rgba(235, 170, 72, 0.25);
+    }
+    .dock-drawer .ctrl-btn { flex: 0 1 auto; }
+    .dock-fab {
+      display: none;
+      position: fixed;
+      right: max(10px, env(safe-area-inset-right));
+      bottom: max(10px, env(safe-area-inset-bottom));
+      min-height: 34px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--gold-border);
+      background: var(--panel-bg);
+      color: var(--gold);
+      font-family: inherit;
+      font-size: 11px;
+      cursor: pointer;
+      z-index: 6;
+    }
+    .app.dock-hidden .mobile-dock { display: none !important; }
+    .app.dock-hidden .dock-fab { display: inline-flex; align-items: center; }
+    .app.dock-hidden { --bar-h: 0px; --rail-w: 0px; gap: 0; }
+
+    /* Mobile / Touch Viewports */
+    @media (max-width: 820px), (hover: none) and (pointer: coarse) {
+      .app {
+        justify-content: center;
+        gap: 6px;
+      }
+      .stage {
+        width: min(
+          calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right)),
+          calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--bar-h) - 10px) * 240 / 290)
+        );
+        height: min(
+          calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - var(--bar-h) - 10px),
+          calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) * 290 / 240)
+        );
+      }
+      canvas#view {
+        border-radius: 0;
+        box-shadow: 0 0 38px rgba(0, 0, 0, 0.85);
+      }
+      .badge {
+        top: 8px;
+        left: 8px;
+        max-width: calc(100% - 16px);
+        padding: 6px 9px;
+      }
+      .audio-pill {
+        top: 8px;
+        right: 8px;
+        bottom: auto;
+      }
+      .mobile-dock {
+        display: flex;
+      }
+    }
+
+    @media (max-width: 720px) {
+      canvas#view {
+        image-rendering: auto;
+      }
+    }
+
+    /* Short Mobile Landscape Layout */
+    @media (max-height: 540px) and (orientation: landscape) and (max-width: 960px) {
+      :root { --bar-h: 0px; --rail-w: 168px; }
+      .app {
+        flex-direction: row;
+        align-items: center;
+        justify-content: center;
+        gap: 10px;
+      }
+      .stage {
+        width: min(
+          calc(100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--rail-w) - 16px),
+          calc((100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 6px) * 240 / 290)
+        );
+        height: min(
+          calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 6px),
+          calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--rail-w) - 16px) * 290 / 240)
+        );
+      }
+      .mobile-dock {
+        display: flex;
+        width: 158px;
+        max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 12px);
+        overflow-y: auto;
+      }
+      .dock-bar {
+        flex-wrap: wrap;
+        justify-content: center;
+        overflow-x: visible;
+      }
+      .dock-drawer {
+        position: static;
+        box-shadow: none;
+        max-height: none;
+      }
+    }
   </style>
 </head>
 <body>
-  <div class="stage">
-    <canvas id="view" width="720" height="870"></canvas>
-    <div id="badge" class="badge"></div>
-    <button id="audioPill" class="audio-pill">Click for Christmas music</button>
+  <div id="app" class="app">
+    <div class="stage">
+      <canvas id="view" width="720" height="870"></canvas>
+      <div id="badge" class="badge"></div>
+      <button id="audioPill" class="audio-pill">Click for Christmas music</button>
+    </div>
+    <nav id="mobileDock" class="mobile-dock" aria-label="Animation controls">
+      <div class="dock-bar">
+        <button class="ctrl-btn" data-action="m" id="btnMusic">Music</button>
+        <button class="ctrl-btn" data-action="c">Theme</button>
+        <button class="ctrl-btn" data-action="k">Firework</button>
+        <button class="ctrl-btn" data-action="w">Wish</button>
+        <button class="ctrl-btn" id="btnMore" aria-expanded="false">More</button>
+        <button class="ctrl-btn" id="btnHide" title="Hide controls">Hide</button>
+      </div>
+      <div id="dockDrawer" class="dock-drawer">
+        <button class="ctrl-btn" data-action="l">Pattern</button>
+        <button class="ctrl-btn" data-action="b">Fire Color</button>
+        <button class="ctrl-btn" data-action="f">Stoke Fire</button>
+        <button class="ctrl-btn" data-action="g">Santa</button>
+        <button class="ctrl-btn" data-action="a" id="btnAurora">Aurora</button>
+        <button class="ctrl-btn" data-action="s" id="btnBlizzard">Blizzard</button>
+        <button class="ctrl-btn" data-action="e" id="btnFireflies">Fireflies</button>
+        <button class="ctrl-btn" data-action="d" id="btnDimmer">Dimmer</button>
+        <button class="ctrl-btn" data-action="n">Finale</button>
+        <button class="ctrl-btn" data-action="r">Replay</button>
+        <button class="ctrl-btn" data-action=" " id="btnPause">Pause</button>
+      </div>
+    </nav>
+    <button id="dockFab" class="dock-fab" aria-label="Show controls">Controls</button>
   </div>
 
 <script>
@@ -1984,54 +2211,50 @@
   }
   dotCtx.putImageData(dotData, 0, 0);
 
+  const appEl = document.getElementById("app");
   const badgeEl = document.getElementById("badge");
   const pillEl = document.getElementById("audioPill");
+  const mobileDockEl = document.getElementById("mobileDock");
+  const btnMoreEl = document.getElementById("btnMore");
+  const btnHideEl = document.getElementById("btnHide");
+  const dockFabEl = document.getElementById("dockFab");
+  const btnMusicEl = document.getElementById("btnMusic");
+  const btnAuroraEl = document.getElementById("btnAurora");
+  const btnBlizzardEl = document.getElementById("btnBlizzard");
+  const btnFirefliesEl = document.getElementById("btnFireflies");
+  const btnDimmerEl = document.getElementById("btnDimmer");
+  const btnPauseEl = document.getElementById("btnPause");
   const room = new Room();
 
-  let paused = false, animT = 0, badgeTimer = 0, dragging = false, lastDrag = 0;
+  if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
+    pillEl.textContent = "Tap for Christmas music";
+  }
+
+  let paused = false, animT = 0, badgeTimer = 0, dragging = false, activePointerId = null, lastDrag = 0;
   function notify(text, sec = 2.0) {
     badgeEl.textContent = text;
     badgeEl.style.opacity = "1";
     badgeTimer = sec;
   }
 
-  pillEl.addEventListener("click", (e) => {
-    e.stopPropagation();
-    ensureMusic();
-    if (audioCtx) audioCtx.resume().then(() => pillEl.classList.add("hidden"));
-  });
-
-  function canvasCoords(ev) {
-    const r = canvas.getBoundingClientRect();
-    return [((ev.clientX - r.left) / Math.max(r.width, 1)) * W, ((ev.clientY - r.top) / Math.max(r.height, 1)) * H];
+  function syncUiState() {
+    btnMusicEl.textContent = isMuted ? "Muted" : "Music";
+    btnMusicEl.classList.toggle("active", !isMuted && musicStarted);
+    btnAuroraEl.classList.toggle("active", room.auroraEnabled);
+    btnBlizzardEl.classList.toggle("active", room.blizzardEnabled);
+    btnFirefliesEl.classList.toggle("active", room.firefliesEnabled);
+    btnDimmerEl.classList.toggle("active", room.dimmerEnabled);
+    btnPauseEl.textContent = paused ? "Resume" : "Pause";
+    btnPauseEl.classList.toggle("active", paused);
   }
 
-  canvas.addEventListener("pointerdown", (ev) => {
+  function triggerAction(k) {
     ensureMusic();
     if (audioCtx && audioCtx.state === "running") pillEl.classList.add("hidden");
-    dragging = true;
-    const [gx, gy] = canvasCoords(ev);
-    notify(room.handleClick(gx, gy), 1.2);
-  });
-  window.addEventListener("pointerup", () => { dragging = false; });
-  canvas.addEventListener("pointermove", (ev) => {
-    if (!dragging) return;
-    const now = performance.now();
-    if (now - lastDrag > 32) {
-      lastDrag = now;
-      const [gx, gy] = canvasCoords(ev);
-      room.spawnSparkBurst(gx, gy, 5, gx >= 20 && gx <= 98 && gy >= 132 && gy <= 212);
-    }
-  });
-
-  window.addEventListener("keydown", (ev) => {
-    ensureMusic();
-    if (audioCtx && audioCtx.state === "running") pillEl.classList.add("hidden");
-    const k = ev.key.toLowerCase();
     if (k === " ") {
-      ev.preventDefault();
       paused = !paused;
       if (audioCtx) paused ? audioCtx.suspend() : audioCtx.resume();
+      notify(paused ? "Paused" : "Playing", 1.2);
     } else if (k === "r") {
       animT = 0; paused = false; notify("Replaying from dark", 1.6);
     } else if (k === "n") {
@@ -2083,10 +2306,78 @@
         4.5
       );
     }
+    syncUiState();
+  }
+
+  pillEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    ensureMusic();
+    if (audioCtx) audioCtx.resume().then(() => { pillEl.classList.add("hidden"); syncUiState(); });
+  });
+
+  mobileDockEl.addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-action]");
+    if (!btn) return;
+    triggerAction(btn.getAttribute("data-action"));
+  });
+
+  btnMoreEl.addEventListener("click", () => {
+    const expanded = mobileDockEl.classList.toggle("expanded");
+    btnMoreEl.textContent = expanded ? "Less" : "More";
+    btnMoreEl.classList.toggle("active", expanded);
+    btnMoreEl.setAttribute("aria-expanded", String(expanded));
+  });
+
+  btnHideEl.addEventListener("click", () => {
+    appEl.classList.add("dock-hidden");
+  });
+
+  dockFabEl.addEventListener("click", () => {
+    appEl.classList.remove("dock-hidden");
+  });
+
+  function canvasCoords(ev) {
+    const r = canvas.getBoundingClientRect();
+    return [((ev.clientX - r.left) / Math.max(r.width, 1)) * W, ((ev.clientY - r.top) / Math.max(r.height, 1)) * H];
+  }
+
+  canvas.addEventListener("pointerdown", (ev) => {
+    ensureMusic();
+    if (audioCtx && audioCtx.state === "running") pillEl.classList.add("hidden");
+    syncUiState();
+    if (activePointerId !== null && activePointerId !== ev.pointerId) return;
+    activePointerId = ev.pointerId;
+    dragging = true;
+    try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
+    const [gx, gy] = canvasCoords(ev);
+    notify(room.handleClick(gx, gy), 1.2);
+  });
+  function stopDrag(ev) {
+    if (activePointerId !== null && ev.pointerId !== activePointerId) return;
+    dragging = false;
+    activePointerId = null;
+  }
+  window.addEventListener("pointerup", stopDrag);
+  window.addEventListener("pointercancel", stopDrag);
+  canvas.addEventListener("pointermove", (ev) => {
+    if (!dragging || ev.pointerId !== activePointerId) return;
+    const now = performance.now();
+    if (now - lastDrag > 32) {
+      lastDrag = now;
+      const [gx, gy] = canvasCoords(ev);
+      room.spawnSparkBurst(gx, gy, 5, gx >= 20 && gx <= 98 && gy >= 132 && gy <= 212);
+    }
+  });
+
+  window.addEventListener("keydown", (ev) => {
+    const k = ev.key.toLowerCase();
+    if (k === " ") ev.preventDefault();
+    triggerAction(k);
   });
 
   // Attempt immediate audio start; keep friendly click-pill visible if blocked by browser policy
   ensureMusic();
+  syncUiState();
 
   let prev = performance.now();
   function frame(now) {
