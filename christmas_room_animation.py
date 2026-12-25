@@ -291,10 +291,10 @@ class Room:
         self.theme_idx: int = 0
         self.pattern_idx: int = 0
         self.fire_mode_idx: int = 0
-        self.aurora_enabled: bool = False
+        self.aurora_enabled: bool = True
         self.blizzard_enabled: bool = False
         self.dimmer_enabled: bool = False
-        self.fireflies_enabled: bool = False
+        self.fireflies_enabled: bool = True
         self.fire_flare: float = 0.0
         self.cat_purr: float = 0.0
         self.shooting_star: dict | None = None
@@ -304,11 +304,14 @@ class Room:
         self.sparks: List[List[float]] = []  # [x, y, vx, vy, age, life, r, g, b]
         self.fireworks: List[List[float]] = []  # [x, y, vx, vy, age, life, r, g, b]
 
-        self.snowflakes = self._init_snow(110)
+        self.snowflakes = self._init_snow(220)
         self.dust_motes = self._init_dust_motes(28)
-        self.fireflies = self._init_fireflies(14)
-        self._build_greeting_overlay()
-        self.fireflies = self._init_fireflies(14)
+        self.fireflies = self._init_fireflies(28)
+        self._frost_crystals = [
+            (172.0 + (rng.uniform(-1, 1)) * ((3 + 55 * (yf ** 0.9)) * 0.85), 44.0 + yf * 153.0, rng.uniform(0, 6.28))
+            for rng in (random.Random(1226),)
+            for yf in [0.10 + (k / 11.0) * 0.84 for k in range(12)]
+        ]
         self._build_greeting_overlay()
         self._prepare_light_arrays()
 
@@ -1610,16 +1613,22 @@ class Room:
         """Render aurora borealis (if active), shooting stars, and 2-layer winter snow."""
         # Northern Lights Aurora Borealis in dark sky panes
         if self.aurora_enabled or self.theme_idx == 2:
-            y0, y1, x0, x1 = 28, 128, 207, W
+            y0, y1, x0, x1 = 28, 134, 207, W
             sky_sub = self.window_sky_only[y0:y1, x0:x1]
             xx = XX[y0:y1, x0:x1]
             yy = YY[y0:y1, x0:x1]
-            band1 = np.exp(-(((yy - 56.0 - 11.0 * np.sin(xx * 0.14 + t * 0.9)) / 10.0) ** 2))
-            band2 = np.exp(-(((yy - 76.0 - 9.0 * np.cos(xx * 0.11 - t * 0.7)) / 12.0) ** 2))
-            shimmer = 0.65 + 0.35 * np.sin(xx * 0.35 + t * 2.2)
+            y_b1 = 54.0 + 12.0 * np.sin(xx * 0.12 + t * 0.9) + 4.0 * np.sin(xx * 0.24 - t * 0.55)
+            d1 = yy - y_b1
+            band1 = np.where(d1 < 0.0, np.exp(-((d1 / 17.0) ** 2)), np.exp(-((d1 / 7.0) ** 2)))
+            y_b2 = 76.0 + 10.0 * np.cos(xx * 0.095 - t * 0.7) + 4.0 * np.sin(xx * 0.21 + t * 0.85)
+            d2 = yy - y_b2
+            band2 = np.where(d2 < 0.0, np.exp(-((d2 / 16.0) ** 2)), np.exp(-((d2 / 8.0) ** 2)))
+            band3 = np.exp(-(((yy - (44.0 + 8.0 * np.sin(xx * 0.15 - t * 0.6))) / 12.0) ** 2))
+            shimmer = 0.58 + 0.42 * np.sin(xx * 0.42 + t * 2.5 + np.sin(yy * 0.07))
             aur = (
-                band1[:, :, None] * shimmer[:, :, None] * rgb(0.08, 0.42, 0.24)[None, None, :]
-                + band2[:, :, None] * shimmer[:, :, None] * rgb(0.16, 0.20, 0.46)[None, None, :]
+                band1[:, :, None] * shimmer[:, :, None] * rgb(0.09, 0.64, 0.36)[None, None, :]
+                + band2[:, :, None] * shimmer[:, :, None] * rgb(0.18, 0.34, 0.62)[None, None, :]
+                + band3[:, :, None] * shimmer[:, :, None] * rgb(0.34, 0.14, 0.48)[None, None, :]
             )
             sub_h = hdr[y0:y1, x0:x1]
             sub_h[sky_sub] += aur[sky_sub]
@@ -1668,21 +1677,25 @@ class Room:
         if self.blizzard_enabled or self.theme_idx == 2:
             for fx, fy in ((210, 31), (221, 30), (226, 31), (238, 30), (210, 81), (226, 81), (210, 131)):
                 if self.window_pane_open[fy, fx]:
-                    hdr[fy, fx] += rgb(0.45, 0.58, 0.80) * (0.55 + 0.35 * math.sin(t * 3.1 + fx))
+                    hdr[fy, fx] += rgb(0.55, 0.72, 0.96) * (0.60 + 0.35 * math.sin(t * 3.1 + fx))
 
         # Dual-layer snowfall (calm vs swirling blizzard)
         win_w = 240.0 - 207.0
         win_h = 178.0 - 28.0
-        speed_mul = 2.15 if self.blizzard_enabled else 1.0
-        vx_bias = -10.5 if self.blizzard_enabled else 0.0
-        for x0, y0, vy, vx, ph, is_fg in self.snowflakes:
+        speed_mul = 2.65 if self.blizzard_enabled else 1.0
+        vx_bias = -14.5 if self.blizzard_enabled else 0.0
+        for idx_s, (x0, y0, vy, vx, ph, is_fg) in enumerate(self.snowflakes):
             if not is_fg and not self.blizzard_enabled:
                 continue
+            if not self.blizzard_enabled and (idx_s & 1):
+                continue
             sy = int(round(28.0 + ((y0 - 28.0 + t * vy * speed_mul) % win_h)))
-            sx = int(round(207.0 + ((x0 - 207.0 + t * (vx + vx_bias) + 2.2 * math.sin(t * 1.5 + ph)) % win_w)))
+            sx = int(round(207.0 + ((x0 - 207.0 + t * (vx + vx_bias) + 2.8 * math.sin(t * 1.8 + ph)) % win_w)))
             if 0 <= sy < H and 0 <= sx < W and self.window_pane_open[sy, sx]:
-                col = rgb(0.76, 0.84, 0.96) if is_fg else rgb(0.50, 0.58, 0.72)
+                col = rgb(0.86, 0.94, 1.08) if is_fg else rgb(0.56, 0.64, 0.78)
                 hdr[sy, sx] = np.maximum(hdr[sy, sx], col)
+                if self.blizzard_enabled and is_fg and sx + 1 < W and sy > 28 and self.window_pane_open[sy - 1, sx + 1]:
+                    hdr[sy - 1, sx + 1] += rgb(0.24, 0.30, 0.38)
 
     def _render_greeting(self, t: float, hdr: np.ndarray) -> None:
         """Render the sequential shimmering MERRY CHRISTMAS greeting over the lower hearth rug."""
@@ -1769,43 +1782,26 @@ class Room:
 
         # Enchanted glowing fireflies orbiting lazily around the tree & hearth (E key / Wish Finale)
         if self.fireflies_enabled:
-            ff_col = rgb(0.75, 1.45, 1.65) if self.theme_idx == 2 else rgb(1.55, 1.25, 0.42)
+            ff_col = rgb(0.85, 1.52, 1.88) if self.theme_idx == 2 else rgb(1.65, 1.38, 0.44)
+            ff_fade = float(smooth((t - 1.2) / 2.2))
             for cx_f, cy_f, amp, spd, ph in self.fireflies:
                 fx = int(round(cx_f + amp * math.sin(t * spd + ph)))
                 fy = int(round(cy_f + amp * 0.55 * math.cos(t * spd * 1.3 + ph * 1.7)))
-                pulse = max(0.0, 0.45 + 0.55 * math.sin(t * 3.8 + ph * 3.0))
-                if 15 <= fx < W - 15 and 15 <= fy < H - 15:
-                    hdr[fy, fx] += ff_col * (pulse * 1.35)
+                pulse = (0.35 + 0.75 * ((0.5 + 0.5 * math.sin(t * 3.1 + ph * 3.0)) ** 2)) * ff_fade
+                if pulse > 0.02 and 12 <= fx < W - 12 and 12 <= fy < H - 12:
+                    hdr[fy, fx] += ff_col * (pulse * 1.55)
                     for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                        hdr[fy + oy, fx + ox] += ff_col * (pulse * 0.40)
+                        hdr[fy + oy, fx + ox] += ff_col * (pulse * 0.55)
 
-        # Occasional metallic bauble star-glint across the Christmas tree when lit
-        room_lit = float(smooth((t - 4.0) / 5.0))
-        if room_lit > 0.25:
-            for g_i, (gx, gy) in enumerate(((166, 92), (182, 118), (150, 142), (192, 162), (168, 174))):
-                gl = max(0.0, math.sin(t * 2.5 + g_i * 1.9) - 0.72) * 3.5
-                if gl > 0.05:
-                    gc = rgb(1.1, 0.95, 0.65) * (gl * room_lit)
-                    hdr[gy, gx] += gc
-                    hdr[gy, gx - 1] += gc * 0.45
-                    hdr[gy, gx + 1] += gc * 0.45
-                    hdr[gy - 1, gx] += gc * 0.45
-                    hdr[gy + 1, gx] += gc * 0.45
-
-        # Animated "MERRY CHRISTMAS" greeting appearing smoothly after the finale lights up (t >= 16.0s)
-        self._render_greeting(t, hdr)
-
-        # Enchanted glowing fireflies orbiting lazily around the tree & hearth (E key / Wish Finale)
-        if self.fireflies_enabled:
-            ff_col = rgb(0.75, 1.45, 1.65) if self.theme_idx == 2 else rgb(1.55, 1.25, 0.42)
-            for cx_f, cy_f, amp, spd, ph in self.fireflies:
-                fx = int(round(cx_f + amp * math.sin(t * spd + ph)))
-                fy = int(round(cy_f + amp * 0.55 * math.cos(t * spd * 1.3 + ph * 1.7)))
-                pulse = max(0.0, 0.45 + 0.55 * math.sin(t * 3.8 + ph * 3.0))
-                if 15 <= fx < W - 15 and 15 <= fy < H - 15:
-                    hdr[fy, fx] += ff_col * (pulse * 1.35)
-                    for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                        hdr[fy + oy, fx + ox] += ff_col * (pulse * 0.40)
+        if self.theme_idx == 2:
+            for cx_s, cy_s, ph_s in self._frost_crystals:
+                spk = max(0.0, math.sin(t * 3.2 + ph_s) - 0.35) * 1.65
+                if spk > 0.04:
+                    ix, iy = int(round(cx_s)), int(round(cy_s))
+                    if 1 <= ix < W - 1 and 1 <= iy < H - 1:
+                        hdr[iy, ix] += rgb(0.85, 1.18, 1.52) * spk
+                        for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                            hdr[iy + oy, ix + ox] += rgb(0.32, 0.48, 0.68) * spk
 
         # Occasional metallic bauble star-glint across the Christmas tree when lit
         room_lit = float(smooth((t - 4.0) / 5.0))
@@ -2294,6 +2290,10 @@ def main() -> None:
                     room.theme_idx = (room.theme_idx + 1) % len(THEME_NAMES)
                     play_sfx("sparkle")
                     notify([f"Theme: {THEME_NAMES[room.theme_idx]}"], dur=1.8)
+                elif event.key == pygame.K_i:
+                    room.theme_idx = 0 if room.theme_idx == 2 else 2
+                    play_sfx("sparkle")
+                    notify(["Winter Frost On" if room.theme_idx == 2 else "Theme: Classic Gold"], dur=1.8)
                 elif event.key in (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4):
                     room.theme_idx = event.key - pygame.K_1
                     play_sfx("sparkle")
@@ -2347,9 +2347,9 @@ def main() -> None:
                 elif event.key in (pygame.K_h, pygame.K_SLASH):
                     notify(
                         [
-                            "C / 1-4: Themes  |  L: Light Pattern  |  B: Enchanted Fire Color",
-                            "E: Fireflies  |  K: Window Fireworks  |  D: Midnight Dimmer",
-                            "F: Stoke Fire  |  G: Santa Sleigh  |  S: Blizzard  |  A: Aurora",
+                            "C / 1-4: Themes  |  I: Winter Frost  |  L: Light Pattern  |  B: Fire Color",
+                            "A: Aurora  |  S: Blizzard  |  E: Fireflies  |  K: Window Fireworks",
+                            "F: Stoke Fire  |  G: Santa Sleigh  |  D: Midnight Dimmer",
                             "W: Wish Finale  |  N/R: Finale/Replay  |  Drag/Click: Sparkle Magic",
                         ],
                         dur=5.0,

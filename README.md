@@ -26,6 +26,7 @@ python christmas_room_animation.py
 | Input | Action |
 |---|---|
 | `C` or `1`–`4` | Cycle / select lighting themes (`Classic Gold`, `Festival Multicolor`, `Winter Frost`, `Candy Cane`) |
+| `I` | Toggle `Winter Frost` crystal theme directly |
 | `L` | Cycle fairy-light dance patterns (`Steady Twinkle`, `Golden Wave`, `Sparkle Chase`, `Cozy Breathe`) |
 | `B` | Cycle hearth fire modes (`Cozy Ember`, `Mystic Cobalt`, `Emerald Magic`, `Phoenix Prism`) |
 | `F` | Stoke the fireplace flames & burst embers |
