@@ -1,6 +1,6 @@
 # Christmas Fireplace Room Animation
 
-Interactive **240×290** (`720×870` via `3×3` phosphor dot shader) procedural Christmas living room animation built with Python, NumPy, SciPy, Pillow, and Pygame.
+Interactive **240×290** (`720×870` via `3×3` phosphor dot shader) procedural Christmas living room animation — built both as a **zero-dependency browser web app** (`index.html`, ready for static hosting on Vercel) and a **Python desktop app** (`christmas_room_animation.py`).
 
 ## Features
 
@@ -10,10 +10,14 @@ Interactive **240×290** (`720×870` via `3×3` phosphor dot shader) procedural 
 - **Multiple Palettes, Dance Patterns & Interactions:** Switch between `Classic Gold`, `Festival Multicolor`, `Winter Frost`, and `Candy Cane` themes, four light animation patterns, four hearth flame colors, midnight dimmer mode, indoor fireflies, and click/drag sparkle trails.
 - **Pure Synthesized Christmas Music:** Built-in stereo chime, celesta, harp arpeggio, and warm string synthesis with zero external audio assets required.
 
-## Quick Start
+## Run in Browser / Vercel
+
+Open `index.html` directly or deploy the repository root cleanly as a static site (no build step required).
+
+## Run Desktop Python Version
 
 ```bash
-pip install -r requirements.txt
+pip install -r requirements-desktop.txt
 python christmas_room_animation.py
 ```
 
@@ -33,7 +37,6 @@ python christmas_room_animation.py
 | `D` | Toggle Midnight Nightlight Dimmer |
 | `W` | Trigger Christmas Eve Wish finale |
 | `N` / `R` | Jump to Cozy Finale / Replay sequence from dark |
-| `Space` / `M` | Pause or resume / Mute or unmute audio |
-| `H` or `/` | Show temporary shortcut overlay |
-| `Esc` or `Q` | Quit |
+| `Space` / `M` | Pause or resume / Mute or unmute music |
+| `H` or `?` / `/` | Show temporary shortcut overlay |
 | **Mouse Click / Drag** | Click fireplace, window, cat, presents, or drag anywhere for sparkle trails |

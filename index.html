@@ -1,0 +1,2123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Christmas Fireplace Room</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #060609;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-family: Consolas, ui-monospace, Menlo, monospace;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    .stage {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 98vw;
+      max-height: 98vh;
+      aspect-ratio: 240 / 290;
+    }
+    canvas#view {
+      width: 100%;
+      height: 100%;
+      max-height: 98vh;
+      max-width: calc(98vh * 240 / 290);
+      display: block;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      box-shadow: 0 22px 70px rgba(0, 0, 0, 0.85);
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .badge {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: rgba(14, 14, 20, 0.82);
+      border: 1px solid rgba(190, 145, 70, 0.78);
+      color: #f5e4c0;
+      font-size: 12px;
+      line-height: 1.45;
+      white-space: pre;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    .audio-pill {
+      position: absolute;
+      bottom: 14px;
+      right: 14px;
+      padding: 6px 11px;
+      border-radius: 999px;
+      background: rgba(16, 16, 24, 0.78);
+      border: 1px solid rgba(215, 168, 86, 0.55);
+      color: #f5e4c0;
+      font-size: 11px;
+      cursor: pointer;
+      opacity: 0.92;
+      transition: opacity 0.35s ease;
+    }
+    .audio-pill.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="stage">
+    <canvas id="view" width="720" height="870"></canvas>
+    <div id="badge" class="badge"></div>
+    <button id="audioPill" class="audio-pill">Click for Christmas music</button>
+  </div>
+
+<script>
+(() => {
+  "use strict";
+
+  const W = 240;
+  const H = 290;
+  const N = W * H;
+  const W2 = W >> 1;   // 120
+  const H2 = H >> 1;   // 145
+  const N2 = W2 * H2;
+  const W4 = W >> 2;   // 60
+  const H4 = H >> 2;   // 72
+  const N4 = W4 * H4;
+
+  const CELL = 3;
+  const CANVAS_W = W * CELL; // 720
+  const CANVAS_H = H * CELL; // 870
+  const LOOP = 20.2;
+  const BEAT_SEC = LOOP / 36.0;
+  const SAMPLE_RATE = 44100;
+
+  const DOT_KERNEL = [
+    0.46, 0.85, 0.46,
+    0.85, 1.00, 0.85,
+    0.46, 0.85, 0.46,
+  ];
+
+  const THEME_NAMES = ["Classic Gold", "Festival Multicolor", "Winter Frost", "Candy Cane"];
+  const PATTERN_NAMES = ["Steady Twinkle", "Golden Wave", "Sparkle Chase", "Cozy Breathe"];
+  const FIRE_MODES = ["Cozy Ember", "Mystic Cobalt", "Emerald Magic", "Phoenix Prism"];
+
+  const FESTIVAL_COLORS = [
+    [1.68, 0.24, 0.20],
+    [0.32, 1.58, 0.54],
+    [0.36, 0.82, 1.78],
+    [1.66, 1.20, 0.34],
+    [1.52, 0.48, 1.58],
+  ];
+
+  const GROUP_WINDOWS = {
+    "lanterns": [0.00, 1.50],
+    "candles": [1.85, 3.45],
+    "tree lights": [3.55, 8.80],
+    "the star": [8.85, 9.65],
+    "red lights": [9.75, 10.75],
+    "hanging stars": [10.80, 11.75],
+    "garland": [11.80, 12.75],
+    "wreath": [12.80, 13.95],
+    "little trees": [14.00, 14.75],
+    "the fire": [14.80, 16.00],
+  };
+
+  const FONT_5X7 = {
+    M: ["#...#", "##.##", "#.#.#", "#...#", "#...#", "#...#", "#...#"],
+    E: ["#####", "#....", "####.", "#....", "#....", "#....", "#####"],
+    R: ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+    Y: ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
+    C: [".####", "#....", "#....", "#....", "#....", "#....", ".####"],
+    H: ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+    I: [".###.", "..#..", "..#..", "..#..", "..#..", "..#..", ".###."],
+    S: [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
+    T: ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+    A: ["..#..", ".#.#.", "#...#", "#####", "#...#", "#...#", "#...#"],
+  };
+
+  // Fast deterministic RNG & procedural noise
+  function makeRng(seed) {
+    let s = seed >>> 0;
+    return () => {
+      s = (s + 0x6D2B79F5) | 0;
+      let t = Math.imul(s ^ (s >>> 15), 1 | s);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  function smooth(t) {
+    const c = t < 0 ? 0 : t > 1 ? 1 : t;
+    return c * c * (3 - 2 * c);
+  }
+
+  function hash2(ix, iy) {
+    const n = Math.sin(ix * 127.1 + iy * 311.7) * 43758.5453123;
+    return n - Math.floor(n);
+  }
+
+  function vnoise(x, y) {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const fx = smooth(x - ix);
+    const fy = smooth(y - iy);
+    const a = hash2(ix, iy);
+    const b = hash2(ix + 1, iy);
+    const c = hash2(ix, iy + 1);
+    const d = hash2(ix + 1, iy + 1);
+    return (a + (b - a) * fx) + ((c - a) + (a - b - c + d) * fx) * fy;
+  }
+
+  function fbm(x, y, oct = 3) {
+    let tot = 0, amp = 0.5, norm = 0, freq = 1.0;
+    for (let i = 0; i < oct; i++) {
+      tot += amp * vnoise(x * freq, y * freq);
+      norm += amp;
+      amp *= 0.5;
+      freq *= 2.03;
+    }
+    return tot / norm;
+  }
+
+  function polyMask(pts) {
+    const m = new Uint8Array(N);
+    let minY = H, maxY = 0;
+    for (const p of pts) {
+      if (p[1] < minY) minY = p[1];
+      if (p[1] > maxY) maxY = p[1];
+    }
+    const yStart = Math.max(0, Math.floor(minY));
+    const yEnd = Math.min(H - 1, Math.ceil(maxY));
+    for (let y = yStart; y <= yEnd; y++) {
+      const py = y + 0.5;
+      const xs = [];
+      for (let i = 0; i < pts.length; i++) {
+        const a = pts[i];
+        const b = pts[(i + 1) % pts.length];
+        if ((a[1] <= py && b[1] > py) || (b[1] <= py && a[1] > py)) {
+          xs.push(a[0] + ((py - a[1]) * (b[0] - a[0])) / (b[1] - a[1]));
+        }
+      }
+      xs.sort((u, v) => u - v);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const x0 = Math.max(0, Math.floor(xs[k] + 0.5));
+        const x1 = Math.min(W - 1, Math.floor(xs[k + 1] - 0.5));
+        const row = y * W;
+        for (let x = x0; x <= x1; x++) m[row + x] = 1;
+      }
+    }
+    return m;
+  }
+
+  // Precompute grid noise lookup tables
+  const FBM_PLASTER = new Float32Array(N);
+  const FBM_FINE = new Float32Array(N);
+  const FBM_MED = new Float32Array(N);
+  const CELL_HASH = new Float32Array(N);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const i = y * W + x;
+      FBM_PLASTER[i] = fbm(x * 0.15, y * 0.15, 3);
+      FBM_FINE[i] = fbm(x * 0.65, y * 0.65, 3);
+      FBM_MED[i] = fbm(x * 0.22, y * 0.22, 3);
+      CELL_HASH[i] = hash2(x, y);
+    }
+  }
+
+  // Separable O(W*H) running-sum box blur -> 2-3 passes yields crisp continuous Gaussian
+  function boxBlur(src, dst, tmp, w, h, radius, passes) {
+    dst.set(src);
+    const inv = 1.0 / (2 * radius + 1);
+    for (let p = 0; p < passes; p++) {
+      // Horizontal into tmp
+      for (let y = 0; y < h; y++) {
+        const row = y * w * 3;
+        let r = 0, g = 0, b = 0;
+        for (let k = -radius; k <= radius; k++) {
+          const sx = k >= 0 && k < w ? k : -1;
+          if (sx >= 0) {
+            const si = row + sx * 3;
+            r += dst[si]; g += dst[si + 1]; b += dst[si + 2];
+          }
+        }
+        for (let x = 0; x < w; x++) {
+          const ti = row + x * 3;
+          tmp[ti] = r * inv; tmp[ti + 1] = g * inv; tmp[ti + 2] = b * inv;
+          const xAdd = x + radius + 1;
+          if (xAdd < w) {
+            const ai = row + xAdd * 3;
+            r += dst[ai]; g += dst[ai + 1]; b += dst[ai + 2];
+          }
+          const xSub = x - radius;
+          if (xSub >= 0) {
+            const si = row + xSub * 3;
+            r -= dst[si]; g -= dst[si + 1]; b -= dst[si + 2];
+          }
+        }
+      }
+      // Vertical back into dst
+      for (let x = 0; x < w; x++) {
+        let r = 0, g = 0, b = 0;
+        for (let k = -radius; k <= radius; k++) {
+          if (k >= 0 && k < h) {
+            const si = (k * w + x) * 3;
+            r += tmp[si]; g += tmp[si + 1]; b += tmp[si + 2];
+          }
+        }
+        for (let y = 0; y < h; y++) {
+          const di = (y * w + x) * 3;
+          dst[di] = r * inv; dst[di + 1] = g * inv; dst[di + 2] = b * inv;
+          const yAdd = y + radius + 1;
+          if (yAdd < h) {
+            const ai = (yAdd * w + x) * 3;
+            r += tmp[ai]; g += tmp[ai + 1]; b += tmp[ai + 2];
+          }
+          const ySub = y - radius;
+          if (ySub >= 0) {
+            const si = (ySub * w + x) * 3;
+            r -= tmp[si]; g -= tmp[si + 1]; b -= tmp[si + 2];
+          }
+        }
+      }
+    }
+  }
+
+  function upsample2x(src, sw, sh, dst, dw, dh) {
+    for (let y = 0; y < dh; y++) {
+      const sy = Math.min(sh - 1.001, (y * sh) / dh);
+      const y0 = Math.floor(sy);
+      const y1 = Math.min(y0 + 1, sh - 1);
+      const wy = sy - y0;
+      const wy0 = 1.0 - wy;
+      const r0 = y0 * sw;
+      const r1 = y1 * sw;
+      const outRow = y * dw;
+      for (let x = 0; x < dw; x++) {
+        const sx = Math.min(sw - 1.001, (x * sw) / dw);
+        const x0 = Math.floor(sx);
+        const x1 = Math.min(x0 + 1, sw - 1);
+        const wx = sx - x0;
+        const wx0 = 1.0 - wx;
+        const i00 = (r0 + x0) * 3, i01 = (r0 + x1) * 3;
+        const i10 = (r1 + x0) * 3, i11 = (r1 + x1) * 3;
+        const di = (outRow + x) * 3;
+        for (let c = 0; c < 3; c++) {
+          const top = src[i00 + c] * wx0 + src[i01 + c] * wx;
+          const bot = src[i10 + c] * wx0 + src[i11 + c] * wx;
+          dst[di + c] = top * wy0 + bot * wy;
+        }
+      }
+    }
+  }
+
+  class Room {
+    constructor() {
+      this.alb = new Float32Array(N * 3);
+      this.dep = new Float32Array(N).fill(-1e3);
+      this.emisBase = new Float32Array(N * 3);
+      this.windowGlass = new Uint8Array(N);
+      this.windowPaneOpen = new Uint8Array(N);
+      this.windowSkyOnly = new Uint8Array(N);
+      this.fireboxInterior = new Uint8Array(N);
+      this.starMask = new Uint8Array(N);
+      this.lights = [];
+      this.stockings = [];
+
+      this._buildWallsAndFloor();
+      this._buildWindowAndCurtain();
+      this._buildFireplace();
+      this._buildFurnitureAndRug();
+      this._buildWreath();
+      this._buildGarlandAndStockings();
+      this._buildLanternsAndCandles();
+      this._buildMainTreeAndPresents();
+      this._buildLittleTree();
+      this._buildFestiveLights();
+      this._buildSleepingCatAndMug();
+      this._buildGreetingOverlay();
+      this._assignChoreography();
+
+      // Cache compact background slice behind both stockings
+      this._stockBox = { y0: 108, y1: 166, x0: 12, x1: 84 };
+      const sw = 84 - 12, sh = 166 - 108;
+      this._stockBgAlb = new Float32Array(sw * sh * 3);
+      this._stockBgDep = new Float32Array(sw * sh);
+      for (let y = 108; y < 166; y++) {
+        for (let x = 12; x < 84; x++) {
+          const si = y * W + x;
+          const di = (y - 108) * sw + (x - 12);
+          this._stockBgDep[di] = this.dep[si];
+          this._stockBgAlb[di * 3] = this.alb[si * 3];
+          this._stockBgAlb[di * 3 + 1] = this.alb[si * 3 + 1];
+          this._stockBgAlb[di * 3 + 2] = this.alb[si * 3 + 2];
+        }
+      }
+
+      // Vignette + fire bounce + night ambiance
+      this.vignette = new Float32Array(N);
+      this.fireBounceMask = new Float32Array(N);
+      this.nightAmb = new Float32Array(N * 3);
+      this.frostAmb = new Float32Array(N * 3);
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          const vx = smooth((x - 145) / 110);
+          const vy = smooth((y - 230) / 60);
+          const vig = 1.0 - 0.58 * vx * vy;
+          this.vignette[i] = vig;
+
+          const fbd = Math.hypot((x - 58) * 0.65, (y - 196) * 0.72);
+          let b = Math.exp(-(fbd * fbd) / (2 * 66 * 66)) * 0.95;
+          b += Math.exp(-(((x - 60) / 54) ** 2 + ((y - 222) / 36) ** 2)) * 0.85;
+          b *= Math.min(1, Math.max(0, (y - 110) / 22));
+          b *= Math.exp(-((Math.max(x - 118, 0) / 68) ** 2));
+          b *= Math.exp(-((Math.max(y - 246, 0) / 48) ** 2));
+          if (this.fireboxInterior[i]) b *= 1.45;
+          b *= vig;
+          if (this.windowGlass[i]) b = 0;
+          this.fireBounceMask[i] = b;
+
+          const mb = Math.exp(-(((x - 226) ** 2) / 3600 + ((y - 120) ** 2) / 7500));
+          this.nightAmb[i * 3] = 0.045 + 0.025 * mb;
+          this.nightAmb[i * 3 + 1] = 0.055 + 0.035 * mb;
+          this.nightAmb[i * 3 + 2] = 0.088 + 0.065 * mb;
+          this.frostAmb[i * 3] = 0.048 + 0.036 * mb;
+          this.frostAmb[i * 3 + 1] = 0.070 + 0.051 * mb;
+          this.frostAmb[i * 3 + 2] = 0.135 + 0.094 * mb;
+        }
+      }
+
+      // Tileable fire swirl turbulence (64x74)
+      this._fireNoiseTile = new Float32Array(64 * 74);
+      this._fireArch = new Float32Array(58 * 74);
+      this._fireEmber = new Float32Array(58 * 74);
+      for (let yy = 0; yy < 64; yy++) {
+        for (let xx = 0; xx < 74; xx++) {
+          this._fireNoiseTile[yy * 74 + xx] = fbm(
+            Math.sin(xx * (2 * Math.PI / 74)) * 2.5 + xx * 0.14,
+            Math.sin(yy * (2 * Math.PI / 64)) * 2.5 + yy * 0.16,
+            2
+          );
+        }
+      }
+      for (let yy = 150; yy < 208; yy++) {
+        for (let xx = 22; xx < 96; xx++) {
+          const si = (yy - 150) * 74 + (xx - 22);
+          const nx = (xx - 58) / 30;
+          this._fireArch[si] = Math.max(0, 1 - nx * nx);
+          this._fireEmber[si] = Math.exp(-(((xx - 58.5) / 30.5) ** 4 + ((yy - 204.2) / 3.4) ** 2));
+        }
+      }
+
+      // Reusable work buffers
+      this._albWork = new Float32Array(this.alb);
+      this._depWork = new Float32Array(this.dep);
+      this._gHalf = new Float32Array(N2 * 3);
+      this._gQuarter = new Float32Array(N4 * 3);
+      this._hQuarter = new Float32Array(N4 * 3);
+      this._nearHalf = new Float32Array(N2 * 3);
+      this._tmpHalf = new Float32Array(N2 * 3);
+      this._midQ = new Float32Array(N4 * 3);
+      this._heroQ = new Float32Array(N4 * 3);
+      this._farQ = new Float32Array(N4 * 3);
+      this._tmpQ = new Float32Array(N4 * 3);
+      this._combQ = new Float32Array(N4 * 3);
+      this._upMidHalf = new Float32Array(N2 * 3);
+      this._diffFull = new Float32Array(N * 3);
+      this._fireB = new Float32Array(N * 3);
+      this._hdr = new Float32Array(N * 3);
+      this._brightHalf = new Float32Array(N2 * 3);
+      this._bloomHalf = new Float32Array(N2 * 3);
+      this._bloomFull = new Float32Array(N * 3);
+      this._brightFull = new Float32Array(N * 3);
+      this._tightFull = new Float32Array(N * 3);
+      this._tmpFull = new Float32Array(N * 3);
+      this.rgbBytes = new Uint8ClampedArray(N * 4);
+
+      // Interactive state
+      this.themeIdx = 0;
+      this.patternIdx = 0;
+      this.fireModeIdx = 0;
+      this.auroraEnabled = false;
+      this.blizzardEnabled = false;
+      this.dimmerEnabled = false;
+      this.firefliesEnabled = false;
+      this.fireFlare = 0;
+      this.catPurr = 0;
+      this.shootingStar = null;
+      this.nextShootingStarS = 6.8;
+      this.santaFlight = -1;
+      this._autoSantaDone = false;
+      this.sparks = [];
+      this.fireworks = [];
+
+      this.snowflakes = this._initSnow(110);
+      this.dustMotes = this._initDustMotes(28);
+      this.fireflies = this._initFireflies(14);
+    }
+
+    paintPix(idx, r, g, b, z, er = 0, eg = 0, eb = 0) {
+      if (z >= this.dep[idx]) {
+        this.dep[idx] = z;
+        this.alb[idx * 3] = r;
+        this.alb[idx * 3 + 1] = g;
+        this.alb[idx * 3 + 2] = b;
+        this.emisBase[idx * 3] = er;
+        this.emisBase[idx * 3 + 1] = eg;
+        this.emisBase[idx * 3 + 2] = eb;
+      }
+    }
+
+    paintRect(x0, y0, x1, y1, r, g, b, z) {
+      const ix0 = Math.max(0, Math.ceil(x0)), ix1 = Math.min(W, Math.ceil(x1));
+      const iy0 = Math.max(0, Math.ceil(y0)), iy1 = Math.min(H, Math.ceil(y1));
+      for (let y = iy0; y < iy1; y++) {
+        for (let x = ix0; x < ix1; x++) {
+          this.paintPix(y * W + x, r, g, b, z);
+        }
+      }
+    }
+
+    paintMask(mask, r, g, b, z) {
+      for (let i = 0; i < N; i++) if (mask[i]) this.paintPix(i, r, g, b, z);
+    }
+
+    dot(cx, cy, r, g, b, z, rad = 0.85) {
+      const r2 = rad * rad;
+      const ix0 = Math.max(0, Math.floor(cx - rad - 1)), ix1 = Math.min(W - 1, Math.ceil(cx + rad + 1));
+      const iy0 = Math.max(0, Math.floor(cy - rad - 1)), iy1 = Math.min(H - 1, Math.ceil(cy + rad + 1));
+      for (let y = iy0; y <= iy1; y++) {
+        for (let x = ix0; x <= ix1; x++) {
+          const dx = x - cx, dy = y - cy;
+          if (dx * dx + dy * dy <= r2) this.paintPix(y * W + x, r, g, b, z);
+        }
+      }
+    }
+
+    addLight(x, y, col, radius, group, kind = "bulb", orderKey = null, hero = false, power = 1.0) {
+      const phase = (x * 0.37 + y * 0.61) % (Math.PI * 2);
+      this.lights.push({
+        x, y,
+        xi: Math.max(0, Math.min(W - 1, Math.round(x))),
+        yi: Math.max(0, Math.min(H - 1, Math.round(y))),
+        col, radius, group, kind, phase,
+        orderKey: orderKey === null ? (y * 0.01 + x * 0.001) : orderKey,
+        hero, power, tOn: 0,
+      });
+    }
+
+    candle(cx, baseY, h, hw, z, group, phase = 0, power = 2.4) {
+      const topY = baseY - h;
+      const ix0 = Math.max(0, Math.floor(cx - hw)), ix1 = Math.min(W - 1, Math.ceil(cx + hw + 0.5));
+      const iy0 = Math.max(0, Math.floor(topY)), iy1 = Math.min(H - 1, Math.floor(baseY - 0.01));
+      for (let y = iy0; y <= iy1; y++) {
+        const sy = 0.85 + 0.15 * smooth((y - topY) / Math.max(h, 1));
+        for (let x = ix0; x <= ix1; x++) {
+          if (x >= cx - hw && x < cx + hw + 0.5) {
+            const sh = (0.72 + 0.22 * (1 - Math.abs(x - cx) / Math.max(hw + 0.5, 1))) * sy;
+            this.paintPix(y * W + x, 0.84 * sh, 0.76 * sh, 0.60 * sh, z);
+          }
+        }
+      }
+      this.dot(cx, topY - 1, 0.15, 0.12, 0.10, z + 0.01, 0.75);
+      this.addLight(cx, topY - 2.3, [1.45, 1.04, 0.38], 22, group, "flame", cx, true, power);
+    }
+
+    lantern(x0, y0, x1, y1, z, group, phase = 0) {
+      const cx = 0.5 * (x0 + x1);
+      for (let y = Math.ceil(y0 + 6); y < Math.ceil(y1 - 3); y++) {
+        for (let x = Math.ceil(x0 + 1); x < Math.ceil(x1); x++) {
+          const i = y * W + x;
+          if (z >= this.dep[i]) {
+            this.alb[i * 3] *= 0.68;
+            this.alb[i * 3 + 1] *= 0.68;
+            this.alb[i * 3 + 2] *= 0.68;
+            this.dep[i] = z;
+          }
+        }
+      }
+      const ch = Math.max(4.5, (y1 - y0) * 0.42);
+      const hw = Math.max(1.4, (x1 - x0) * 0.15);
+      this.candle(cx, y1 - 3, ch, hw, z + 0.01, group, phase, 4.2);
+
+      this.paintRect(x0, y0 + 5, x0 + 1.5, y1, 0.06, 0.06, 0.065, z + 0.02);
+      this.paintRect(x1 - 1, y0 + 5, x1 + 0.5, y1, 0.06, 0.06, 0.065, z + 0.02);
+      this.paintRect(cx - 0.5, y0 + 6, cx + 0.5, y1 - 2, 0.06, 0.06, 0.065, z + 0.02);
+      this.paintRect(x0 - 0.5, y1 - 3, x1 + 1, y1, 0.06, 0.06, 0.065, z + 0.02);
+      this.paintRect(x0 - 0.5, y0 + 5, x1 + 1, y0 + 7, 0.06, 0.06, 0.065, z + 0.02);
+      this.paintMask(polyMask([[x0 - 1, y0 + 6], [cx, y0], [x1 + 1.5, y0 + 6]]), 0.06, 0.06, 0.065, z + 0.02);
+      for (let y = Math.max(0, Math.floor(y0 - 4)); y <= Math.min(H - 1, Math.ceil(y0 + 1)); y++) {
+        for (let x = Math.max(0, Math.floor(cx - 4)); x <= Math.min(W - 1, Math.ceil(cx + 4)); x++) {
+          if (Math.abs(Math.hypot(x - cx, y - (y0 - 1.5)) - 2) < 0.85) {
+            this.paintPix(y * W + x, 0.06, 0.06, 0.065, z + 0.02);
+          }
+        }
+      }
+    }
+
+    ornament(cx, cy, r, col, z) {
+      const ix0 = Math.max(0, Math.floor(cx - r - 1)), ix1 = Math.min(W - 1, Math.ceil(cx + r + 1));
+      const iy0 = Math.max(0, Math.floor(cy - r - 1)), iy1 = Math.min(H - 1, Math.ceil(cy + r + 1));
+      for (let y = iy0; y <= iy1; y++) {
+        for (let x = ix0; x <= ix1; x++) {
+          const dx = x - cx, dy = y - cy;
+          if (dx * dx + dy * dy <= r * r) {
+            const g = 0.56 + 0.52 * Math.max(0, Math.min(1, 1 - Math.hypot(dx + 0.35 * r, dy + 0.35 * r) / (1.4 * r)));
+            this.paintPix(y * W + x, col[0] * g, col[1] * g, col[2] * g, z);
+            if ((dx + 0.32 * r) ** 2 + (dy + 0.35 * r) ** 2 <= (0.28 * r) ** 2) {
+              this.paintPix(y * W + x, col[0] * 0.4 + 0.75, col[1] * 0.4 + 0.72, col[2] * 0.4 + 0.65, z + 0.005);
+            }
+          }
+        }
+      }
+    }
+
+    redBow(cx, cy, s, z) {
+      this.paintMask(polyMask([[cx - 0.6 * s, cy], [cx - 3.2 * s, cy + 5.5 * s], [cx - 1.2 * s, cy + 5.8 * s]]), 0.45, 0.04, 0.05, z);
+      this.paintMask(polyMask([[cx + 0.6 * s, cy], [cx + 3.2 * s, cy + 5.5 * s], [cx + 1.2 * s, cy + 5.8 * s]]), 0.45, 0.04, 0.05, z);
+      this.paintMask(polyMask([[cx, cy], [cx - 4.4 * s, cy - 2.6 * s], [cx - 4.6 * s, cy + 1.7 * s]]), 0.72, 0.07, 0.08, z + 0.005);
+      this.paintMask(polyMask([[cx, cy], [cx + 4.4 * s, cy - 2.6 * s], [cx + 4.6 * s, cy + 1.7 * s]]), 0.72, 0.07, 0.08, z + 0.005);
+      this.dot(cx, cy, 0.86, 0.13, 0.13, z + 0.01, 1.45 * s);
+    }
+
+    _buildWallsAndFloor() {
+      for (let y = 0; y < H; y++) {
+        const wg = 0.96 - 0.08 * smooth((y - 180) / 80);
+        for (let x = 0; x < W; x++) {
+          const i = y * W + x;
+          const m = (0.94 + 0.09 * FBM_PLASTER[i]) * wg;
+          this.paintPix(i, 0.56 * m, 0.46 * m, 0.34 * m, 0.0);
+          if (y < 9) {
+            const cm = 0.96 + 0.05 * FBM_PLASTER[i];
+            this.paintPix(i, 0.62 * cm, 0.54 * cm, 0.43 * cm, 0.1);
+          }
+          if (x >= 118 && y >= 6 && y < 14) {
+            const bt = 0.85 + 0.20 * fbm(x * 0.2, y, 2);
+            this.paintPix(i, 0.32 * bt, 0.18 * bt, 0.10 * bt, 0.15);
+          } else if (x >= 118 && y >= 13 && y < 15) {
+            this.paintPix(i, 0.18, 0.10, 0.06, 0.14);
+          }
+          if (x >= 120 && y >= 215 && y < 224) this.paintPix(i, 0.24, 0.15, 0.09, 0.08);
+          if (y >= 224) {
+            const sc = x * 0.72 + (y - 224) * 1.08;
+            const pidx = Math.floor(sc / 7.5);
+            const sd = sc % 7.5;
+            const cc = (y - 224) - x * 0.42 + hash2(pidx, pidx * 2.3) * 40.0;
+            const pseg = Math.floor(cc / 44.0);
+            const jd = ((cc % 44.0) + 44.0) % 44.0;
+            const seam = sd < 0.95 || jd < 0.85 ? 0.45 : 1.0;
+            const tone = 0.82 + 0.28 * hash2(pidx + 5, pseg + 13);
+            const grain = 0.90 + 0.18 * fbm(sc * 0.14, y * 0.35, 2);
+            const f = tone * grain * seam;
+            this.paintPix(i, 0.34 * f, 0.20 * f, 0.10 * f, 0.04);
+          }
+        }
+      }
+    }
+
+    _buildWindowAndCurtain() {
+      const x0 = 207, x1 = W + 4, y0 = 28, y1 = 178;
+      this.paintRect(x0 - 4, y0 - 4, W, y1 + 4, 0.22, 0.14, 0.09, 0.05);
+      this.paintRect(x0 - 6, y1, W, y1 + 5, 0.29, 0.18, 0.11, 0.075);
+
+      const trees = [[213, 108, 46], [221, 118, 38], [231, 100, 56], [238, 120, 36]];
+      for (let y = y0; y < y1; y++) {
+        const skyT = (y - y0) / (y1 - y0);
+        for (let x = x0; x < W; x++) {
+          const i = y * W + x;
+          this.windowGlass[i] = 1;
+          let r = 0.018 * (1 - skyT) + 0.070 * skyT;
+          let g = 0.038 * (1 - skyT) + 0.118 * skyT;
+          let b = 0.100 * (1 - skyT) + 0.225 * skyT;
+          const tw = Math.exp(-(((x - 224) ** 2 + (y - 58) ** 2) / 1400));
+          r += 0.04 * tw; g += 0.065 * tw; b += 0.12 * tw;
+          if (CELL_HASH[i] > 0.990 && y < 115) { r += 0.20; g += 0.25; b += 0.36; }
+
+          let fg = 0;
+          if (y >= 146 + 4 * Math.sin(x * 0.11)) {
+            r = 0.32; g = 0.42; b = 0.56; fg = 1;
+          }
+          for (const tr of trees) {
+            const f = (y - tr[1]) / tr[2];
+            if (f >= 0 && f < 1) {
+              const pw = 1 + 9 * f * (0.72 + 0.28 * ((f * 4.5) % 1));
+              if (Math.abs(x - tr[0]) < pw) {
+                fg = 1;
+                if (((f * 4.5) % 1) < 0.28 && CELL_HASH[i] > 0.38) {
+                  r = 0.38; g = 0.48; b = 0.64;
+                } else {
+                  r = 0.025; g = 0.055; b = 0.065;
+                }
+              }
+            }
+          }
+          this.paintPix(i, r, g, b, 0.06, r * 0.72, g * 0.72, b * 0.72);
+          const mul =
+            x < x0 + 2 || (x >= 223 && x < 225) ||
+            (y >= 77 && y < 79) || (y >= 127 && y < 129) ||
+            y < y0 + 2 || y >= y1 - 2;
+          if (mul) {
+            this.paintPix(i, 0.18, 0.11, 0.075, 0.085);
+          } else {
+            this.windowPaneOpen[i] = 1;
+            if (!fg) this.windowSkyOnly[i] = 1;
+          }
+        }
+      }
+
+      // Curtain rod & pleated linen curtain
+      this.paintRect(173, 12, W, 15, 0.16, 0.11, 0.08, 0.145);
+      for (let y = 14; y < 194; y++) {
+        const cx1 = 210 + 2 * Math.sin(y * 0.05);
+        const cx0 = 177 + 2.5 * Math.sin(y * 0.04 + 1.2);
+        const shy = 0.90 + 0.10 * smooth((194 - y) / 140);
+        for (let x = Math.floor(cx0); x < Math.ceil(cx1) && x < W; x++) {
+          if (x >= cx0 && x < cx1) {
+            const p = (0.76 + 0.20 * Math.sin((x - 177) * 0.72)) * shy;
+            this.paintPix(y * W + x, 0.72 * p, 0.66 * p, 0.57 * p, 0.14);
+          }
+        }
+      }
+    }
+
+    _buildFireplace() {
+      for (let y = 0; y < 208; y++) {
+        for (let x = 0; x < 130; x++) {
+          const re = 123 + 3 * Math.sin(y * 0.23) + 2.5 * (fbm(x * 0.35, y * 0.28, 2) - 0.5);
+          if (x < re) {
+            const i = y * W + x;
+            const sx = x / 15.5, sy = y / 10.0;
+            const stag = (Math.floor(sy) % 2) === 1 ? 0.45 : 0.0;
+            const cxi = Math.floor(sx + stag), cyi = Math.floor(sy);
+            const px = sx + stag + 0.17 * (FBM_MED[i] - 0.5);
+            const py = sy + 0.17 * (FBM_PLASTER[i] - 0.5);
+            let bd = 999, sd = 999, bid = 0;
+            for (let dy = -1; dy <= 1; dy++) {
+              for (let dx = -1; dx <= 1; dx++) {
+                const nx = cxi + dx, ny = cyi + dy;
+                const jx = nx + 0.22 + 0.56 * hash2(nx + 3.1, ny + 7.7);
+                const jy = ny + 0.22 + 0.56 * hash2(nx + 13.4, ny + 2.9);
+                const d2 = (px - jx) ** 2 + (py - jy) ** 2;
+                if (d2 < bd) {
+                  sd = bd; bd = d2; bid = hash2(nx + 19.3, ny + 41.7);
+                } else if (d2 < sd) sd = d2;
+              }
+            }
+            if (Math.sqrt(sd) - Math.sqrt(bd) < 0.13) {
+              this.paintPix(i, 0.13, 0.10, 0.08, 0.12);
+            } else {
+              const st = 0.76 + 0.42 * bid;
+              const gr = 0.88 + 0.22 * FBM_FINE[i];
+              const wm = 0.90 + 0.18 * hash2(bid * 50, bid * 17);
+              this.paintPix(i, 0.42 * st * wm * gr, 0.36 * st * gr, 0.30 * st * gr, 0.12);
+            }
+          }
+        }
+      }
+
+      // Brick firebox interior
+      for (let y = 132; y < 207; y++) {
+        const br = Math.floor(y / 5);
+        for (let x = 22; x < 96; x++) {
+          const i = y * W + x;
+          this.fireboxInterior[i] = 1;
+          const bx = (x + (br % 2) * 5) % 10;
+          if ((y % 5) < 0.85 || bx < 0.85) {
+            this.paintPix(i, 0.05, 0.035, 0.035, 0.13);
+          } else {
+            const bv = 0.76 + 0.34 * hash2(br, Math.floor((x + (br % 2) * 5) / 10));
+            const soot = (0.32 + 0.54 * smooth((y - 130) / 76)) * (0.68 + 0.32 * (1 - Math.abs(x - 59) / 40));
+            const f = bv * soot;
+            this.paintPix(i, 0.26 * f, 0.12 * f, 0.08 * f, 0.13);
+          }
+        }
+      }
+
+      // Firewood logs & grate
+      for (const pts of [
+        [[33, 202], [36, 193], [72, 192], [74, 200]],
+        [[52, 203], [54, 193], [86, 195], [84, 204]],
+        [[40, 204], [44, 197], [78, 198], [76, 205]],
+      ]) {
+        const m = polyMask(pts);
+        for (let i = 0; i < N; i++) {
+          if (m[i]) {
+            const bk = 0.74 + 0.34 * FBM_FINE[i];
+            this.paintPix(i, 0.16 * bk, 0.09 * bk, 0.05 * bk, 0.16);
+          }
+        }
+      }
+      this.paintRect(32, 201, 86, 203, 0.06, 0.06, 0.07, 0.17);
+      for (const gx of [36, 48, 70, 80]) this.paintRect(gx, 196, gx + 2, 207, 0.06, 0.06, 0.07, 0.17);
+
+      // Fieldstone hearth & walnut mantel
+      for (let y = 207; y < 224; y++) {
+        for (let x = 15; x < 137; x++) {
+          const i = y * W + x;
+          const hsx = x / 11, hsy = y / 6;
+          if (((hsx + (Math.floor(hsy) % 2) * 0.5) % 1) < 0.10 || (hsy % 1) < 0.14) {
+            this.paintPix(i, 0.13, 0.10, 0.08, 0.20);
+          } else {
+            const f = (0.80 + 0.32 * hash2(Math.floor(hsx), Math.floor(hsy))) * (0.90 + 0.16 * FBM_FINE[i]) * (y >= 219 ? 0.72 : 1.0);
+            this.paintPix(i, 0.40 * f, 0.33 * f, 0.27 * f, 0.20);
+          }
+        }
+      }
+      const brL = polyMask([[8, 116], [20, 116], [17, 127], [8, 123]]);
+      const brR = polyMask([[104, 116], [116, 116], [116, 123], [107, 127]]);
+      for (let y = 104; y < 128; y++) {
+        for (let x = 0; x < 128; x++) {
+          const i = y * W + x;
+          const mg = 0.88 + 0.20 * fbm(x * 0.16, y * 0.65, 2);
+          if (y < 111) this.paintPix(i, 0.29 * mg, 0.15 * mg, 0.08 * mg, 0.22);
+          else if ((y < 116 && x < 125) || brL[i] || brR[i]) {
+            this.paintPix(i, 0.232 * mg, 0.12 * mg, 0.064 * mg, 0.215);
+          }
+        }
+      }
+    }
+
+    _buildFurnitureAndRug() {
+      for (let y = 229; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          const rad = Math.hypot((x - 156) / 116, (y - 294) / 64);
+          if (rad <= 1.0) {
+            const i = y * W + x;
+            if (rad >= 0.945) {
+              const f = 0.90 + 0.15 * (CELL_HASH[i] - 0.5);
+              this.paintPix(i, 0.24 * f, 0.19 * f, 0.14 * f, 0.09);
+            } else {
+              const mel = 0.80 + 0.24 * FBM_FINE[i] + 0.10 * (CELL_HASH[i] - 0.5);
+              this.paintPix(i, 0.38 * mel, 0.32 * mel, 0.26 * mel, 0.09);
+            }
+          }
+        }
+      }
+      for (let y = 211; y < 270; y++) {
+        const fy = Math.min(1, Math.max(0, (y - 208) / 58));
+        for (let x = 0; x < 34; x++) {
+          const i = y * W + x;
+          const pe = 17 + 10.5 * Math.sin(fy * Math.PI * 0.78) + 2.2 * (FBM_MED[i] - 0.5);
+          if (x < pe) {
+            const f = (0.76 + 0.28 * FBM_FINE[i] + 0.16 * (CELL_HASH[i] - 0.5)) * (0.58 + 0.40 * smooth((pe - x) / 10));
+            this.paintPix(i, 0.24 * f, 0.20 * f, 0.17 * f, 0.26);
+          }
+        }
+      }
+      const pm = polyMask([[0, 255], [30, 260], [45, 290], [0, 290]]);
+      for (let y = 255; y < H; y++) {
+        for (let x = 0; x < 46; x++) {
+          const i = y * W + x;
+          if (pm[i]) {
+            const u = (x * 0.72 + y * 0.68) % 13;
+            const v = (-x * 0.68 + y * 0.72 + 300) % 13;
+            const sr = u < 5.5 || v < 5.5;
+            const sg = (u >= 7.5 && u < 11) || (v >= 7.5 && v < 11);
+            const gt = Math.abs(u - 6.5) < 0.65 || Math.abs(v - 6.5) < 0.65;
+            let cr = 0.06, cg = 0.15, cb = 0.08;
+            if (sr && sg) { cr = 0.18; cg = 0.08; cb = 0.06; }
+            else if (sr) { cr = 0.42; cg = 0.06; cb = 0.07; }
+            if (gt) { cr = 0.55; cg = 0.42; cb = 0.16; }
+            const sh = 0.68 + 0.24 * smooth((46 - x) / 46);
+            this.paintPix(i, cr * sh, cg * sh, cb * sh, 0.45);
+          }
+        }
+      }
+    }
+
+    _buildWreath() {
+      const cx = 60, cy = 47;
+      for (let y = 10; y < 86; y++) {
+        for (let x = 22; x < 98; x++) {
+          const r = Math.hypot(x - cx, y - cy);
+          const ang = Math.atan2(y - cy, x - cx);
+          const edge = 3.5 * (fbm(Math.cos(ang) * 4 + 9, Math.sin(ang) * 4 + 9, 3) - 0.5);
+          if (r > 13 + edge && r < 31 + edge * 1.4) {
+            const i = y * W + x;
+            const sf = smooth((FBM_FINE[i] - 0.25) / 0.48);
+            const sh = 0.72 + 0.30 * smooth((r - 13) / 8);
+            this.paintPix(i, (0.04 + 0.10 * sf) * sh, (0.14 + 0.20 * sf) * sh, (0.065 + 0.09 * sf) * sh, 0.20);
+          }
+        }
+      }
+      for (let i = 0; i < 18; i++) {
+        const a = i * (2 * Math.PI / 18) + 0.15;
+        const rr = 21 + 3.4 * Math.sin(i * 2.3);
+        const bx = cx + rr * Math.cos(a), by = cy + rr * Math.sin(a);
+        this.dot(bx, by, 0.64, 0.05, 0.06, 0.21, 1.25);
+        if (i % 3 === 0) this.dot(bx + 1.5, by + 1.0, 0.68, 0.06, 0.07, 0.21, 1.0);
+      }
+      for (let i = 0; i < 7; i++) {
+        const a = i * (2 * Math.PI / 7) + 0.55;
+        this.dot(cx + 21 * Math.cos(a), cy + 21 * Math.sin(a), 0.32, 0.18, 0.09, 0.208, 2.1);
+      }
+      this.paintMask(polyMask([[59, 19], [53, 55], [57, 56], [61, 20]]), 0.55, 0.045, 0.055, 0.215);
+      this.paintMask(polyMask([[61, 19], [67, 55], [63, 56], [59, 20]]), 0.55, 0.045, 0.055, 0.215);
+      this.paintMask(polyMask([[60, 17], [47, 10], [44, 21], [59, 20]]), 0.70, 0.065, 0.075, 0.222);
+      this.paintMask(polyMask([[60, 17], [73, 10], [76, 21], [61, 20]]), 0.70, 0.065, 0.075, 0.222);
+      this.dot(60, 17.5, 0.84, 0.11, 0.11, 0.226, 4.0);
+      for (let i = 0; i < 40; i++) {
+        const ta = i * (2 * Math.PI / 40) - Math.PI / 2;
+        const rr = 22 + 4.4 * Math.sin(i * 3.1);
+        this.addLight(cx + rr * Math.cos(ta), cy + rr * Math.sin(ta), [1.32, 1.04, 0.54], 11, "wreath", "bulb", i, i % 4 === 0, 1.15);
+      }
+    }
+
+    _buildGarlandAndStockings() {
+      for (let y = 98; y < 144; y++) {
+        const spillX = 128 + 3 * Math.sin(y * 0.22);
+        const spillW = 6.5 - 0.12 * Math.max(y - 110, 0);
+        for (let x = 0; x < 140; x++) {
+          const i = y * W + x;
+          const top = 103.5 + 2 * Math.sin(x * 0.21) - 1.5 * (FBM_FINE[i] - 0.5);
+          const bot = 117.5 + 3 * Math.sin(x * 0.13 + 1) + 2.0 * (FBM_FINE[i] - 0.5);
+          const main = x < 134 && y >= top && y <= bot;
+          const spill = y >= 106 && y < 142 && Math.abs(x - spillX) < spillW + 1.5 * (FBM_FINE[i] - 0.5);
+          if (main || spill) {
+            const sf = smooth((FBM_FINE[i] - 0.25) / 0.5);
+            this.paintPix(i, 0.035 + 0.09 * sf, 0.13 + 0.19 * sf, 0.06 + 0.08 * sf, 0.28);
+          }
+        }
+      }
+      for (let gx = 8; gx < 128; gx += 11) {
+        const gy = 111 + 2 * Math.sin(gx * 0.19);
+        this.dot(gx, gy, 0.64, 0.055, 0.065, 0.285, 1.2);
+        if (gx % 22 === 8) this.dot(gx + 5, gy + 1.2, 0.32, 0.18, 0.09, 0.284, 1.9);
+      }
+      let gIdx = 0;
+      for (let k = 0; k < 36; k++) {
+        const gx = 4 + (126 * k) / 35;
+        const gy = 109.5 + 2.4 * Math.sin(gx * 0.21) + 2.2 * Math.cos(gx * 0.49);
+        this.addLight(gx, gy, [1.18, 0.94, 0.50], 9.5, "garland", "bulb", gIdx++, false, 0.85);
+      }
+      for (let k = 0; k < 7; k++) {
+        const gy = 116 + (23 * k) / 6;
+        this.addLight(128 + 2 * Math.sin(gy * 0.25), gy, [1.18, 0.94, 0.50], 9.5, "garland", "bulb", gIdx++, false, 0.85);
+      }
+      this.stockings = [
+        this._makeStockingPatch(34, 113, 0.0, -1.0, true),
+        this._makeStockingPatch(61, 113, 2.1, -1.0, false),
+      ];
+    }
+
+    _makeStockingPatch(anchorX, anchorY, phase, dirToe, hasCandy) {
+      const pw = 38, ph = 52;
+      const col = new Float32Array(pw * ph * 3);
+      const alpha = new Uint8Array(pw * ph);
+      for (let y = 0; y < ph; y++) {
+        for (let x = 0; x < pw; x++) {
+          const lx = x - 19, ly = y - 4, pi = y * pw + x;
+          const leg = ly >= 6 && ly < 34 && Math.abs(lx) < 5.6;
+          const foot = ((lx - 4.2 * dirToe) / 9.2) ** 2 + ((ly - 35) / 5.8) ** 2 <= 1;
+          const heel = (lx - 1.5 * dirToe) ** 2 + (ly - 34) ** 2 <= 5.5 ** 2;
+          if (leg || foot || heel) {
+            alpha[pi] = 1;
+            const knit = 0.85 + 0.14 * Math.sin(lx * 2.1) * Math.sin(ly * 1.9) + 0.12 * (1 - Math.abs(lx) / 9);
+            col[pi * 3] = 0.64 * knit; col[pi * 3 + 1] = 0.07 * knit; col[pi * 3 + 2] = 0.08 * knit;
+            const d20 = Math.hypot(lx, ly - 20);
+            const sf = (Math.abs(lx) < 0.7 && Math.abs(ly - 20) < 3.6) ||
+              (Math.abs(ly - 20) < 0.7 && Math.abs(lx) < 3.6) ||
+              (Math.abs(lx - (ly - 20)) < 0.75 && d20 < 3.2) ||
+              (Math.abs(lx + (ly - 20)) < 0.75 && d20 < 3.2);
+            if (sf) { col[pi * 3] = 0.92; col[pi * 3 + 1] = 0.89; col[pi * 3 + 2] = 0.83; }
+            for (const pt of [[2, 32], [-2.5, 34.5], [-7.5, 35.5], [-4.5, 31.5], [2.5, 36.5]]) {
+              if ((lx + pt[0] * dirToe) ** 2 + (ly - pt[1]) ** 2 <= 0.85) {
+                col[pi * 3] = 0.92; col[pi * 3 + 1] = 0.89; col[pi * 3 + 2] = 0.83;
+              }
+            }
+          }
+          if (ly >= 0 && ly < 8.5 + 1.1 * Math.sin(lx * 0.9) && Math.abs(lx) < 7.2) {
+            alpha[pi] = 1;
+            const fl = 0.86 + 0.15 * Math.cos(lx * 1.4) + 0.10 * Math.sin(ly * 1.7);
+            col[pi * 3] = 0.90 * fl; col[pi * 3 + 1] = 0.83 * fl; col[pi * 3 + 2] = 0.72 * fl;
+          }
+          if (hasCandy) {
+            const hook = ly < 7.5 && Math.abs(Math.hypot(lx - 7.8, ly - 7.2) - 2.2) < 0.95;
+            const stem = Math.abs(lx - 5.6) < 0.95 && ly >= 7.0 && ly <= 14.5;
+            if (hook || stem) {
+              alpha[pi] = 1;
+              const stripe = (((lx + ly * 1.1) % 2.2) + 2.2) % 2.2 < 1.1;
+              col[pi * 3] = stripe ? 0.92 : 0.96;
+              col[pi * 3 + 1] = stripe ? 0.14 : 0.95;
+              col[pi * 3 + 2] = stripe ? 0.14 : 0.92;
+            }
+          }
+        }
+      }
+      return { x0: anchorX - 19, y0: anchorY - 4, pw, ph, pin: [4, 19], col, alpha, phase, z: 0.255 };
+    }
+
+    _buildLanternsAndCandles() {
+      this.lantern(9, 58, 29, 104, 0.28, "lanterns", 0.2);
+      this.lantern(105, 73, 123, 104, 0.28, "lanterns", 1.7);
+      this.lantern(110, 182, 124, 214, 0.32, "lanterns", 3.1);
+      this.candle(35, 104, 22, 2.2, 0.28, "candles", 0.8, 3.2);
+      this.candle(43, 104, 15, 2.0, 0.28, "candles", 2.4, 2.6);
+
+      this.paintMask(polyMask([[76, 98], [85, 96], [87, 104], [84, 104], [83, 100], [79, 100], [78, 104], [75, 104]]), 0.58, 0.44, 0.30, 0.276);
+      this.paintMask(polyMask([[84, 96], [86, 89], [89, 89], [86, 97]]), 0.58, 0.44, 0.30, 0.276);
+      this.paintMask(polyMask([[94, 104], [99, 82], [104, 104]]), 0.28, 0.21, 0.10, 0.275);
+      const conePts = [[99, 84], [97, 90], [101, 91], [96, 97], [100, 96], [102, 101]];
+      conePts.forEach((p, k) => this.addLight(p[0], p[1], [1.25, 0.96, 0.42], 7, "candles", "bulb", 90 + k, false, 0.85));
+      this.candle(178, 223, 7.5, 1.5, 0.35, "candles", 4.1, 2.0);
+    }
+
+    _buildMainTreeAndPresents() {
+      const cx = 172, top = 44, base = 197, tiers = 7;
+      this.paintRect(167, 194, 177, 211, 0.20, 0.11, 0.06, 0.16);
+      for (let y = top; y < base; y++) {
+        const f = (y - top) / (base - top);
+        const frac = (f * tiers) % 1;
+        const scalFac = smooth((frac - 0.55) / 0.45);
+        for (let x = 104; x < W; x++) {
+          const i = y * W + x;
+          const hw = (3 + 55 * (f ** 0.9)) * (0.80 + 0.20 * frac) + 6 * (FBM_MED[i] - 0.5) + 3 * (CELL_HASH[i] - 0.5);
+          const dx = Math.abs(x - cx);
+          const scal = 1.8 * Math.sin(dx * 0.85 + Math.floor(f * tiers) * 1.9) * scalFac;
+          if (dx < hw + scal) {
+            const rnd = Math.min(1, Math.max(0, dx / Math.max(hw, 1)));
+            const sf = smooth((FBM_FINE[i] - 0.22) / 0.52);
+            const tsh = 0.70 + 0.32 * frac - 0.14 * rnd;
+            this.paintPix(i, (0.020 + 0.065 * sf) * tsh, (0.088 + 0.165 * sf) * tsh, (0.042 + 0.070 * sf) * tsh, 0.25 - 0.08 * rnd);
+          }
+        }
+      }
+      const rng = makeRng(20251225);
+      for (let idx = 0; idx < 34; idx++) {
+        const yf = Math.max(0.08, Math.min(0.95, 0.12 + 0.82 * (idx / 34) + (rng() * 0.04 - 0.02)));
+        const yy = top + yf * (base - top);
+        const mhw = (3 + 55 * (yf ** 0.9)) * 0.78;
+        const xx = cx + (rng() * 2 - 1) * mhw;
+        const r = 2.0 + rng() * 0.9;
+        this.ornament(xx, yy, r, idx % 3 !== 1 ? [0.68, 0.07, 0.08] : [0.78, 0.58, 0.16], 0.258);
+      }
+      for (const b of [
+        [172, 62, 0.85], [160, 86, 0.95], [184, 88, 0.95], [151, 114, 1.05], [174, 118, 1.0],
+        [196, 122, 1.0], [142, 146, 1.1], [166, 152, 1.05], [195, 149, 1.05], [156, 178, 1.1], [186, 177, 1.1],
+      ]) this.redBow(b[0], b[1], b[2], 0.262);
+      for (const s of [[166, 76], [181, 102], [160, 134], [188, 162], [138, 172], [206, 168]]) {
+        for (let y = s[1] - 3; y <= s[1] + 3; y++) {
+          for (let x = s[0] - 3; x <= s[0] + 3; x++) {
+            const dx = x - s[0], dy = y - s[1];
+            if ((Math.abs(dx) < 0.7 && Math.abs(dy) < 3) || (Math.abs(dy) < 0.7 && Math.abs(dx) < 3) ||
+              ((Math.abs(dx - dy) < 0.75 || Math.abs(dx + dy) < 0.75) && Math.hypot(dx, dy) < 2.6)) {
+              this.paintPix(y * W + x, 0.86, 0.82, 0.74, 0.261);
+            }
+          }
+        }
+      }
+      let lOrd = 0;
+      for (let sIdx = 0; sIdx < 6; sIdx++) {
+        const fs = 0.05 + sIdx * 0.145, fe = Math.min(0.96, fs + 0.17), nb = 12 + sIdx * 4;
+        for (let k = 0; k < nb; k++) {
+          const u = k / Math.max(nb - 1, 1);
+          const fv = fs + (fe - fs) * u + 0.025 * Math.sin(u * Math.PI);
+          const sp = (3 + 55 * (fv ** 0.9)) * 0.90;
+          const dir = sIdx % 2 === 0 ? 1 : -1;
+          const lx = cx + dir * (-sp + 2 * sp * u);
+          const ly = top + fv * (base - top) + 2.4 * Math.sin(u * Math.PI);
+          this.addLight(lx, ly, (k + sIdx) % 4 !== 0 ? [1.28, 1.05, 0.56] : [1.35, 0.85, 0.36], 10, "tree lights", "bulb", lOrd++, false, 0.65);
+        }
+      }
+      for (let k = 0; k < 36; k++) {
+        const yf = 0.12 + 0.82 * (k / 35);
+        const yy = top + yf * (base - top);
+        const mhw = (3 + 55 * (yf ** 0.9)) * 0.72;
+        this.addLight(cx + Math.sin(k * 2.35) * mhw, yy, [1.24, 1.02, 0.52], 9.5, "tree lights", "bulb", lOrd++, false, 0.55);
+      }
+
+      // Star topper
+      const scx = 172, scy = 36.5, sPts = [];
+      for (let i = 0; i < 10; i++) {
+        const a = -Math.PI / 2 + i * (Math.PI / 5);
+        const rr = i % 2 === 0 ? 8.4 : 3.6;
+        sPts.push([scx + rr * Math.cos(a), scy + rr * Math.sin(a)]);
+      }
+      this.starMask = polyMask(sPts);
+      this.paintMask(this.starMask, 0.95, 0.78, 0.24, 0.27);
+      this.addLight(scx, scy, [1.90, 1.48, 0.62], 32, "the star", "star", 0, true, 3.8);
+
+      // Presents
+      this._giftBox(124, 198, 140, 214, [0.16, 0.34, 0.20], [0.80, 0.64, 0.22], 0.27);
+      this._giftBox(137, 193, 159, 217, [0.64, 0.08, 0.10], [0.90, 0.85, 0.72], 0.29);
+      this._giftBox(143, 182, 157, 194, [0.82, 0.77, 0.67], [0.66, 0.08, 0.09], 0.295);
+      this._giftBox(159, 196, 185, 220, [0.86, 0.81, 0.72], [0.68, 0.08, 0.09], 0.31);
+      this._giftBox(184, 192, 207, 217, [0.62, 0.08, 0.10], [0.82, 0.66, 0.24], 0.30);
+      this._giftBox(204, 198, 224, 218, [0.84, 0.79, 0.70], [0.64, 0.08, 0.10], 0.285);
+      this._giftBox(170, 208, 192, 223, [0.56, 0.08, 0.09], [0.86, 0.80, 0.66], 0.33);
+    }
+
+    _giftBox(x0, y0, x1, y1, bc, rc, z) {
+      for (let y = y0; y < y1; y++) {
+        for (let x = x0; x < x1; x++) {
+          const sh = 0.86 + 0.16 * smooth((y1 - y) / Math.max(y1 - y0, 1)) - 0.10 * smooth((x - x0) / Math.max(x1 - x0, 1));
+          this.paintPix(y * W + x, bc[0] * sh, bc[1] * sh, bc[2] * sh, z);
+        }
+      }
+      this.paintRect(x0, y0 + 3, x1, y0 + 4.5, bc[0] * 0.56, bc[1] * 0.56, bc[2] * 0.56, z + 0.002);
+      const mx = 0.5 * (x0 + x1), my = 0.5 * (y0 + y1);
+      this.paintRect(mx - 1.2, y0, mx + 1.2, y1, rc[0], rc[1], rc[2], z + 0.005);
+      this.paintRect(x0, my - 1, x1, my + 1, rc[0], rc[1], rc[2], z + 0.005);
+      this.paintRect(mx - 3.4, y0 - 2.4, mx - 0.2, y0 + 0.4, rc[0] * 1.05, rc[1] * 1.05, rc[2] * 1.05, z + 0.008);
+      this.paintRect(mx + 0.2, y0 - 2.4, mx + 3.4, y0 + 0.4, rc[0] * 1.05, rc[1] * 1.05, rc[2] * 1.05, z + 0.008);
+    }
+
+    _buildLittleTree() {
+      const cx = 12, top = 154, base = 210;
+      for (let y = top; y < base; y++) {
+        const f = (y - top) / (base - top);
+        for (let x = 0; x < 30; x++) {
+          const i = y * W + x;
+          const hw = 1 + 14.5 * f * (0.80 + 0.20 * ((f * 5) % 1)) + 2.6 * (FBM_MED[i] - 0.5);
+          if (Math.abs(x - cx) < hw) {
+            const sf = smooth((FBM_FINE[i] - 0.25) / 0.5);
+            this.paintPix(i, 0.022 + 0.075 * sf, 0.095 + 0.18 * sf, 0.045 + 0.075 * sf, 0.30);
+          }
+        }
+      }
+      this.paintRect(6, 209, 19, 218, 0.40, 0.23, 0.13, 0.31);
+      for (let idx = 0; idx < 18; idx++) {
+        const yf = 0.08 + 0.84 * (idx / 17);
+        const yy = top + yf * (base - top);
+        const mhw = Math.max(1, (1 + 13 * yf) * 0.72);
+        this.addLight(cx + Math.sin(idx * 2.1) * mhw, yy, idx % 3 === 0 ? [1.18, 0.34, 0.18] : [1.22, 0.92, 0.40], 8.5, "little trees", "bulb", idx, false, 0.80);
+      }
+    }
+
+    _buildFestiveLights() {
+      const xs = [118, 146, 174, 202, 230, 246];
+      let rIdx = 0;
+      for (let p = 0; p < xs.length - 1; p++) {
+        const a = xs[p], b = xs[p + 1];
+        for (let k = 0; k < 11; k++) {
+          const u = (k + 0.5) / 11;
+          const lx = a + (b - a) * u, ly = 14 + 7.4 * Math.sin(u * Math.PI);
+          if (lx < W) {
+            this.dot(lx, ly - 0.8, 0.10, 0.08, 0.07, 0.24, 0.65);
+            this.addLight(lx, ly, k % 2 === 0 ? [1.24, 0.22, 0.12] : [1.28, 0.88, 0.38], 10.5, "red lights", "bulb", rIdx++, false, 0.75);
+          }
+        }
+      }
+      const strands = [[211, 96], [217, 124], [223, 104], [230, 130], [236, 98]];
+      let sIdx = 0;
+      strands.forEach((st, k) => {
+        const endY = Math.min(172, 13 + st[1]);
+        for (let yw = 14; yw < endY; yw += 0.7) {
+          this.dot(st[0] + 0.6 * Math.sin(yw * 0.07 + k), yw, 0.28, 0.25, 0.18, 0.145, 0.55);
+        }
+        for (let yb = 26; yb < endY - 6; yb += 15) {
+          this.addLight(st[0] + 0.6 * Math.sin(yb * 0.07 + k), yb, [1.26, 1.02, 0.46], 9, "hanging stars", "bulb", sIdx++, false, 0.70);
+        }
+        const tipX = st[0] + 0.6 * Math.sin(endY * 0.07 + k);
+        const tp = [];
+        for (let i = 0; i < 10; i++) {
+          const ang = -Math.PI / 2 + i * (Math.PI / 5);
+          const rr = i % 2 === 0 ? 2.9 : 1.2;
+          tp.push([tipX + rr * Math.cos(ang), endY + rr * Math.sin(ang)]);
+        }
+        this.paintMask(polyMask(tp), 0.92, 0.75, 0.26, 0.15);
+        this.addLight(tipX, endY, [1.48, 1.18, 0.50], 13, "hanging stars", "star", sIdx++, true, 1.10);
+      });
+    }
+
+    _buildSleepingCatAndMug() {
+      this.paintRect(101, 205, 107, 212, 0.72, 0.10, 0.11, 0.34);
+      this.paintRect(101, 204, 107, 205.5, 0.94, 0.90, 0.84, 0.345);
+      for (let y = 206; y <= 211; y++) {
+        for (let x = 107; x <= 110; x++) {
+          if (Math.abs(Math.hypot(x - 107.2, y - 208.5) - 1.8) < 0.75 && x >= 106.5) {
+            this.paintPix(y * W + x, 0.82, 0.18, 0.16, 0.335);
+          }
+        }
+      }
+      const catCx = 121, catCy = 240;
+      for (let y = 230; y < 248; y++) {
+        for (let x = 109; x < 134; x++) {
+          const i = y * W + x;
+          if (((x - catCx) / 10.5) ** 2 + ((y - (catCy + 1.5)) / 5.2) ** 2 <= 1 && 0.29 >= this.dep[i]) {
+            this.alb[i * 3] *= 0.62; this.alb[i * 3 + 1] *= 0.62; this.alb[i * 3 + 2] *= 0.62;
+          }
+        }
+      }
+      const earL = polyMask([[112, 237], [113, 233], [115, 236]]);
+      const earR = polyMask([[116, 236], [118, 232], [119, 236]]);
+      for (let y = 231; y < 247; y++) {
+        for (let x = 110; x < 133; x++) {
+          const i = y * W + x;
+          const body = ((x - (catCx + 1.2)) / 8.5) ** 2 + ((y - catCy) / 4.8) ** 2 <= 1;
+          const head = ((x - (catCx - 5.2)) / 4.2) ** 2 + ((y - (catCy - 1.4)) / 3.6) ** 2 <= 1;
+          const tail = Math.abs(Math.hypot(x - (catCx + 2.5), y - (catCy + 1.2)) - 5.4) < 1.35 && y >= catCy - 1 && x >= catCx - 2;
+          if (body || head || earL[i] || earR[i] || tail) {
+            if (((x - (catCx - 5.4)) / 2.2) ** 2 + ((y - (catCy + 0.8)) / 1.4) ** 2 <= 1) {
+              this.paintPix(i, 0.92, 0.85, 0.74, 0.305);
+            } else {
+              const f = (0.78 + 0.24 * Math.sin((x - catCx) * 0.95 + (y - catCy) * 0.5)) * (0.78 + 0.28 * smooth((catCy + 3 - y) / 7));
+              this.paintPix(i, 0.76 * f, 0.44 * f, 0.19 * f, 0.305);
+            }
+          }
+        }
+      }
+      this.dot(catCx - 6.6, catCy - 1.2, 0.16, 0.08, 0.05, 0.31, 0.6);
+      this.dot(catCx - 4.4, catCy - 1.1, 0.16, 0.08, 0.05, 0.31, 0.6);
+      this.dot(catCx - 5.6, catCy - 0.3, 0.84, 0.46, 0.46, 0.31, 0.55);
+      this.catCenter = [catCx, catCy];
+    }
+
+    _buildGreetingOverlay() {
+      this._greetGlyphs = [];
+      const cxCenter = 144;
+      const tryCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
+      const specs = [["M E R R Y", 249, 12, 1], ["CHRISTMAS", 264, 14, 2]];
+      for (let li = 0; li < specs.length; li++) {
+        const [txt, yTop, pxSize, fbScale] = specs[li];
+        let usedCanvas = false;
+        if (tryCanvas) {
+          try {
+            const ctx = tryCanvas.getContext("2d");
+            tryCanvas.width = 240;
+            tryCanvas.height = 36;
+            const fontStr = `bold ${pxSize}px Georgia, "Times New Roman", serif`;
+            ctx.font = fontStr;
+            const totalW = ctx.measureText(txt).width;
+            if (totalW > 20) {
+              usedCanvas = true;
+              let cursorX = cxCenter - totalW * 0.5;
+              const gc = document.createElement("canvas");
+              gc.width = 24; gc.height = 24;
+              const gctx = gc.getContext("2d");
+              gctx.font = fontStr;
+              gctx.fillStyle = "#ffffff";
+              gctx.textBaseline = "top";
+              for (let k = 0; k < txt.length; k++) {
+                const ch = txt[k];
+                const adv = ctx.measureText(ch).width;
+                if (ch !== " ") {
+                  gctx.clearRect(0, 0, 24, 24);
+                  gctx.fillText(ch, 2, 2);
+                  const dat = gctx.getImageData(0, 0, 24, 24).data;
+                  let r0 = 24, r1 = 0, c0 = 24, c1 = 0;
+                  for (let r = 0; r < 24; r++) {
+                    for (let c = 0; c < 24; c++) {
+                      if (dat[(r * 24 + c) * 4 + 3] > 30) {
+                        if (r < r0) r0 = r; if (r + 1 > r1) r1 = r + 1;
+                        if (c < c0) c0 = c; if (c + 1 > c1) c1 = c + 1;
+                      }
+                    }
+                  }
+                  if (r1 > r0 && c1 > c0) {
+                    const gh = r1 - r0, gw = c1 - c0;
+                    const mask = new Float32Array(gh * gw);
+                    for (let r = 0; r < gh; r++) {
+                      for (let c = 0; c < gw; c++) {
+                        mask[r * gw + c] = Math.min(1, (dat[((r0 + r) * 24 + (c0 + c)) * 4 + 3] / 255) * 1.15);
+                      }
+                    }
+                    this._greetGlyphs.push({
+                      x0: Math.round(cursorX + (c0 - 2)),
+                      y0: Math.round(yTop + (r0 - 2)),
+                      gw, gh, mask, idx: this._greetGlyphs.length,
+                    });
+                  }
+                }
+                cursorX += adv;
+              }
+            }
+          } catch (_) { usedCanvas = false; }
+        }
+        if (!usedCanvas) {
+          const chars = txt.split("").filter((c) => c !== " ");
+          const stepX = 6 * fbScale + 2;
+          const xBase = Math.round(cxCenter - (chars.length * stepX - 2) / 2);
+          chars.forEach((ch, k) => {
+            const pat = FONT_5X7[ch];
+            if (!pat) return;
+            const gh = 7 * fbScale, gw = 5 * fbScale;
+            const mask = new Float32Array(gh * gw);
+            for (let r = 0; r < 7; r++) {
+              for (let c = 0; c < 5; c++) {
+                if (pat[r][c] === "#") {
+                  for (let dy = 0; dy < fbScale; dy++) {
+                    for (let dx = 0; dx < fbScale; dx++) mask[(r * fbScale + dy) * gw + (c * fbScale + dx)] = 1;
+                  }
+                }
+              }
+            }
+            this._greetGlyphs.push({ x0: xBase + k * stepX, y0: yTop, gw, gh, mask, idx: this._greetGlyphs.length });
+          });
+        }
+      }
+    }
+
+    _assignChoreography() {
+      const byGrp = {};
+      for (const lt of this.lights) {
+        if (!byGrp[lt.group]) byGrp[lt.group] = [];
+        byGrp[lt.group].push(lt);
+      }
+      for (const [grp, win] of Object.entries(GROUP_WINDOWS)) {
+        const items = (byGrp[grp] || []).sort((a, b) => a.orderKey - b.orderKey);
+        const span = Math.max(0.05, (win[1] - win[0]) * 0.85);
+        items.forEach((lt, idx) => {
+          lt.tOn = win[0] + (items.length > 1 ? (span * idx) / (items.length - 1) : 0);
+        });
+      }
+      // Prepare precomputed color palettes per light
+      this.lights.forEach((lt, i) => {
+        const base = lt.col;
+        let fest = base, frost = base, candy = base;
+        if (lt.kind === "bulb" && ["tree lights", "garland", "wreath", "little trees", "red lights"].includes(lt.group)) {
+          fest = FESTIVAL_COLORS[(i * 7 + (lt.group === "red lights" ? 1 : 0)) % FESTIVAL_COLORS.length];
+          frost = i % 3 === 0 ? [0.82, 1.18, 1.52] : [1.28, 1.32, 1.40];
+          candy = i % 2 === 0 ? [1.65, 0.20, 0.22] : [1.52, 1.48, 1.42];
+        } else if (lt.kind === "star") {
+          frost = [1.45, 1.58, 1.85];
+          candy = [1.75, 0.35, 0.35];
+        }
+        lt.palettes = [base, fest, frost, candy];
+      });
+    }
+
+    _initSnow(count) {
+      const rng = makeRng(1224), out = [];
+      for (let i = 0; i < count; i++) {
+        out.push([207 + rng() * 33, 28 + rng() * 150, 8.5 + rng() * 14.5, -4.5 + rng() * 3.3, rng() * 6.283, i < 42]);
+      }
+      return out;
+    }
+
+    _initDustMotes(count) {
+      const rng = makeRng(2026), out = [];
+      for (let i = 0; i < count; i++) out.push([22 + rng() * 182, 45 + rng() * 180, 1.8 + rng() * 2.4, rng() * 6.283]);
+      return out;
+    }
+
+    _initFireflies(count) {
+      const rng = makeRng(1225), out = [];
+      for (let i = 0; i < count; i++) out.push([35 + rng() * 165, 45 + rng() * 170, 10 + rng() * 16, 0.45 + rng() * 0.5, rng() * 6.283]);
+      return out;
+    }
+
+    spawnSparkBurst(gx, gy, count = 20, flameStyle = false) {
+      for (let i = 0; i < count; i++) {
+        let ang, spd, col, life;
+        if (flameStyle) {
+          ang = -Math.PI * (0.15 + Math.random() * 0.70);
+          spd = 14 + Math.random() * 24;
+          col = [1.55, 0.45 + Math.random() * 0.5, 0.15];
+          life = 0.65 + Math.random() * 0.7;
+        } else {
+          ang = Math.random() * Math.PI * 2;
+          spd = 8 + Math.random() * 18;
+          if (this.themeIdx === 1) col = FESTIVAL_COLORS[(Math.random() * FESTIVAL_COLORS.length) | 0];
+          else if (this.themeIdx === 2) col = [0.95, 1.35, 1.65];
+          else col = [1.55, 1.0 + Math.random() * 0.4, 0.50];
+          life = 0.60 + Math.random() * 0.55;
+        }
+        this.sparks.push([gx, gy, Math.cos(ang) * spd, Math.sin(ang) * spd, 0, life, col[0], col[1], col[2]]);
+      }
+      if (this.sparks.length > 220) this.sparks.splice(0, this.sparks.length - 220);
+    }
+
+    triggerShootingStar() {
+      this.shootingStar = { x0: 238, y0: 32 + Math.random() * 28, vx: -28, vy: 13, age: 0, life: 0.85 };
+    }
+
+    triggerSantaFlight() { this.santaFlight = 0; }
+
+    triggerWindowFirework() {
+      const cx = 212 + Math.random() * 24, cy = 40 + Math.random() * 48;
+      const pal = [[1.75, 0.35, 0.35], [0.45, 1.65, 0.65], [0.45, 1.15, 1.85], [1.75, 1.40, 0.45], [1.65, 0.55, 1.70]];
+      const c = pal[(Math.random() * pal.length) | 0];
+      for (let k = 0; k < 22; k++) {
+        const ang = (k * 2 * Math.PI) / 22 + (Math.random() * 0.24 - 0.12);
+        const spd = 10 + Math.random() * 12;
+        this.fireworks.push([cx, cy, Math.cos(ang) * spd, Math.sin(ang) * spd, 0, 0.7 + Math.random() * 0.55, c[0], c[1], c[2]]);
+      }
+      if (this.fireworks.length > 150) this.fireworks.splice(0, this.fireworks.length - 150);
+    }
+
+    handleClick(gx, gy) {
+      if (gx >= 205 && gx <= W && gy >= 26 && gy <= 180) { this.triggerShootingStar(); return "Shooting Star!"; }
+      if (gx >= 20 && gx <= 98 && gy >= 132 && gy <= 212) { this.fireFlare = 1; this.spawnSparkBurst(gx, gy, 26, true); return "Fire Stoked!"; }
+      if ((gx - this.catCenter[0]) ** 2 + (gy - this.catCenter[1]) ** 2 <= 196) {
+        this.catPurr = 1; this.spawnSparkBurst(this.catCenter[0] - 4, this.catCenter[1] - 5, 8, false); return "Purr ~";
+      }
+      if (gx >= 122 && gx <= 228 && gy >= 182 && gy <= 224) { this.spawnSparkBurst(gx, gy, 24, false); return "Presents!"; }
+      this.spawnSparkBurst(gx, gy, 20, false);
+      return "Sparkle!";
+    }
+
+    stepEffects(dt, animT) {
+      if (this.fireFlare > 0) this.fireFlare = Math.max(0, this.fireFlare - dt * 0.45);
+      if (this.catPurr > 0) this.catPurr = Math.max(0, this.catPurr - dt * 0.70);
+      if (animT < 1.0) this._autoSantaDone = false;
+      else if (animT >= 16.8 && !this._autoSantaDone && this.santaFlight < 0) { this._autoSantaDone = true; this.triggerSantaFlight(); }
+      if (this.santaFlight >= 0) { this.santaFlight += dt; if (this.santaFlight > 3.6) this.santaFlight = -1; }
+
+      this.nextShootingStarS -= dt;
+      if (this.nextShootingStarS <= 0) { this.triggerShootingStar(); this.nextShootingStarS = 9.5; }
+      if (this.shootingStar) { this.shootingStar.age += dt; if (this.shootingStar.age >= this.shootingStar.life) this.shootingStar = null; }
+
+      for (let i = this.sparks.length - 1; i >= 0; i--) {
+        const sp = this.sparks[i];
+        sp[4] += dt;
+        if (sp[4] >= sp[5]) { this.sparks.splice(i, 1); continue; }
+        sp[0] += sp[2] * dt; sp[1] += sp[3] * dt;
+        sp[2] *= 1 - Math.min(0.8, 1.5 * dt);
+        sp[3] += (sp[7] < 0.9 ? 18 : -6) * dt;
+      }
+      for (let i = this.fireworks.length - 1; i >= 0; i--) {
+        const fw = this.fireworks[i];
+        fw[4] += dt;
+        if (fw[4] >= fw[5]) { this.fireworks.splice(i, 1); continue; }
+        fw[0] += fw[2] * dt; fw[1] += fw[3] * dt;
+        const d = 1 - Math.min(0.8, 1.8 * dt);
+        fw[2] *= d; fw[3] = fw[3] * d + 14 * dt;
+      }
+    }
+
+    _composeStockings(t) {
+      const sw = 84 - 12;
+      for (let y = 108; y < 166; y++) {
+        for (let x = 12; x < 84; x++) {
+          const di = y * W + x;
+          const si = (y - 108) * sw + (x - 12);
+          this._depWork[di] = this._stockBgDep[si];
+          this._albWork[di * 3] = this._stockBgAlb[si * 3];
+          this._albWork[di * 3 + 1] = this._stockBgAlb[si * 3 + 1];
+          this._albWork[di * 3 + 2] = this._stockBgAlb[si * 3 + 2];
+        }
+      }
+      for (const sp of this.stockings) {
+        const ang = 0.035 * Math.sin(t * 1.3 + sp.phase) + 0.015 * Math.sin(t * 2.9 + sp.phase * 0.5);
+        const c = Math.cos(ang), s = Math.sin(ang);
+        const pr = sp.pin[0], pc = sp.pin[1];
+        for (let y = 0; y < sp.ph; y++) {
+          for (let x = 0; x < sp.pw; x++) {
+            const dy = y - pr, dx = x - pc;
+            const sy = Math.round(pr + c * dy + s * dx);
+            const sx = Math.round(pc - s * dy + c * dx);
+            if (sy >= 0 && sy < sp.ph && sx >= 0 && sx < sp.pw) {
+              const pi = sy * sp.pw + sx;
+              if (sp.alpha[pi]) {
+                const wi = (sp.y0 + y) * W + (sp.x0 + x);
+                if (sp.z >= this._depWork[wi]) {
+                  this._depWork[wi] = sp.z;
+                  this._albWork[wi * 3] = sp.col[pi * 3];
+                  this._albWork[wi * 3 + 1] = sp.col[pi * 3 + 1];
+                  this._albWork[wi * 3 + 2] = sp.col[pi * 3 + 2];
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+
+    _renderFire(t) {
+      const tStart = GROUP_WINDOWS["the fire"][0];
+      const baseLvl = t >= tStart ? smooth((t - tStart) / 0.85) : 0;
+      const fireLevel = Math.min(1.38, Math.max(baseLvl, this.fireFlare * 1.15));
+      if (fireLevel <= 0.01) return;
+
+      let cLow = [0.95, 0.14, 0.02], cMid = [1.32, 0.62, 0.09], cTop = [1.75, 1.56, 0.96], bBase = [1.25, 0.52, 0.14];
+      if (this.fireModeIdx === 1) {
+        cLow = [0.08, 0.22, 0.98]; cMid = [0.24, 0.72, 1.48]; cTop = [1.25, 1.62, 1.85]; bBase = [0.28, 0.65, 1.38];
+      } else if (this.fireModeIdx === 2) {
+        cLow = [0.06, 0.85, 0.22]; cMid = [0.28, 1.38, 0.55]; cTop = [1.30, 1.75, 1.20]; bBase = [0.25, 1.22, 0.48];
+      } else if (this.fireModeIdx === 3) {
+        const ph = t * 1.4;
+        cLow = [0.7 + 0.5 * Math.sin(ph), 0.4 + 0.4 * Math.sin(ph + 2.1), 0.5 + 0.5 * Math.sin(ph + 4.2)];
+        cMid = [1.0 + 0.4 * Math.sin(ph + 1.0), 0.9 + 0.4 * Math.sin(ph + 3.1), 1.0 + 0.4 * Math.sin(ph + 5.2)];
+        cTop = [1.65, 1.60, 1.45];
+        bBase = [cMid[0] * 0.78, cMid[1] * 0.78, cMid[2] * 0.78];
+      }
+
+      const syOff = Math.floor(t * 28) % 64;
+      const sxOff = Math.floor(t * 4.5) % 74;
+      const base = 204.2;
+      const embScale = (0.98 + 0.12 * Math.sin(t * 5.4)) * 1.32 * Math.min(fireLevel, 1.15);
+
+      for (let y = 150; y < 208; y++) {
+        const ty = (((y - 150 - syOff) % 64) + 64) % 64;
+        for (let x = 22; x < 96; x++) {
+          const si = (y - 150) * 74 + (x - 22);
+          const tx = (((x - 22 - sxOff) % 74) + 74) % 74;
+          const swirl = this._fireNoiseTile[ty * 74 + tx];
+          const arch = this._fireArch[si];
+          const turb = (18.5 * arch + 9.5 * Math.max(0, Math.sin(x * 0.21 + t * 5.2)) +
+            7.5 * Math.max(0, Math.cos(x * 0.34 - t * 7.4 + 1.1)) + 7.0 * (swirl - 0.32)) * arch * fireLevel;
+          const fh = Math.max(turb, 2.0);
+          const u = Math.max(0, Math.min(1.2, (base - y) / fh));
+          let fd = 0;
+          if (y <= base && u < 1.0) fd = Math.min(1.20, Math.max(0, 1 - u) ** 0.55 * (0.65 + 0.72 * swirl));
+          const heat = Math.min(1.50, fd * 0.96 + this._fireEmber[si] * embScale);
+          if (heat > 0.06) {
+            const t1 = Math.min(1, heat * 1.72), t2 = Math.min(1, Math.max(0, (heat - 0.56) * 1.75));
+            const bl = Math.min(1, heat * 1.45);
+            const hi = (y * W + x) * 3;
+            for (let c = 0; c < 3; c++) {
+              const fc = (1 - t2) * ((1 - t1) * cLow[c] + t1 * cMid[c]) + t2 * cTop[c];
+              this._hdr[hi + c] = this._hdr[hi + c] * (1 - bl) + fc * bl;
+            }
+          }
+        }
+      }
+
+      for (let s = 0; s < 12; s++) {
+        const spPh = (t * (0.95 + 0.22 * (s % 3)) + s * 0.37) % 1;
+        const sx = Math.round(30 + s * 5.4 + 3.2 * Math.sin(t * 4.2 + s));
+        const sy = Math.round(198 - spPh * 52);
+        if (sy > 150 && sy < 208 && sx > 22 && sx < 96 && fireLevel > 0.35) {
+          const mul = (1 - spPh) * Math.min(fireLevel, 1.2) * 1.15;
+          const hi = (sy * W + sx) * 3;
+          this._hdr[hi] += cMid[0] * mul; this._hdr[hi + 1] += cMid[1] * mul; this._hdr[hi + 2] += cMid[2] * mul;
+        }
+      }
+
+      const flk = fireLevel * (0.90 + 0.08 * Math.sin(t * 7.3) + 0.04 * Math.sin(t * 15.1)) * 0.96;
+      const fr = bBase[0] * flk, fg = bBase[1] * flk, fb = bBase[2] * flk;
+      for (let i = 108 * W; i < N; i++) {
+        const bm = this.fireBounceMask[i];
+        if (bm > 0.001) {
+          this._hdr[i * 3] += this._albWork[i * 3] * bm * fr;
+          this._hdr[i * 3 + 1] += this._albWork[i * 3 + 1] * bm * fg;
+          this._hdr[i * 3 + 2] += this._albWork[i * 3 + 2] * bm * fb;
+        }
+      }
+    }
+
+    _addHdr(x, y, r, g, b) {
+      if (x >= 0 && x < W && y >= 0 && y < H) {
+        const hi = (y * W + x) * 3;
+        this._hdr[hi] += r; this._hdr[hi + 1] += g; this._hdr[hi + 2] += b;
+      }
+    }
+
+    renderFrame(tRaw) {
+      const t = ((tRaw % LOOP) + LOOP) % LOOP;
+      this._composeStockings(t);
+
+      // Clear low-res light scatter grids
+      this._gHalf.fill(0);
+      this._gQuarter.fill(0);
+      this._hQuarter.fill(0);
+
+      const beatPulse = 1 + 0.055 * Math.sin((2 * Math.PI * t) / BEAT_SEC);
+      const dimMul = this.dimmerEnabled ? 0.28 : 1.0;
+
+      for (let i = 0; i < this.lights.length; i++) {
+        const lt = this.lights[i];
+        const onW = Math.max(0, Math.min(1, (t - lt.tOn) / 0.16));
+        if (onW <= 0.005) { lt._w = 0; continue; }
+        let mod;
+        if (lt.kind === "flame") {
+          mod = 0.92 + 0.07 * Math.sin(t * 8.4 + lt.phase) + 0.04 * Math.sin(t * 15.7 + lt.phase * 1.7);
+        } else {
+          let pat;
+          if (this.patternIdx === 1) pat = 0.52 + 0.58 * Math.sin(lt.yi * 0.09 - t * 3.8 + lt.xi * 0.03);
+          else if (this.patternIdx === 2) pat = 0.45 + 0.65 * Math.max(0, Math.sin(lt.phase * 2.5 + t * 5.6));
+          else if (this.patternIdx === 3) pat = 0.60 + 0.42 * Math.sin(t * 1.9 + lt.phase * 0.4);
+          else pat = 0.90 + 0.10 * Math.sin(t * 2.8 + lt.phase * 2.1);
+          mod = pat * beatPulse * dimMul;
+        }
+        const w = onW * mod;
+        lt._w = w;
+        if (w <= 0.005) continue;
+
+        const c = lt.palettes[this.themeIdx];
+        const pw = w * lt.power;
+        const i2 = (Math.min(H2 - 1, lt.yi >> 1) * W2 + Math.min(W2 - 1, lt.xi >> 1)) * 3;
+        const i4 = (Math.min(H4 - 1, lt.yi >> 2) * W4 + Math.min(W4 - 1, lt.xi >> 2)) * 3;
+        this._gHalf[i2] += c[0] * pw; this._gHalf[i2 + 1] += c[1] * pw; this._gHalf[i2 + 2] += c[2] * pw;
+        this._gQuarter[i4] += c[0] * pw; this._gQuarter[i4 + 1] += c[1] * pw; this._gQuarter[i4 + 2] += c[2] * pw;
+        if (lt.hero) {
+          this._hQuarter[i4] += c[0] * pw; this._hQuarter[i4 + 1] += c[1] * pw; this._hQuarter[i4 + 2] += c[2] * pw;
+        }
+      }
+
+      // Multi-band fast separable blur approximating Gaussian bounce
+      boxBlur(this._gHalf, this._nearHalf, this._tmpHalf, W2, H2, 2, 2);
+      boxBlur(this._gQuarter, this._midQ, this._tmpQ, W4, H4, 3, 2);
+      boxBlur(this._hQuarter, this._heroQ, this._tmpQ, W4, H4, 4, 2);
+      for (let i = 0; i < N4 * 3; i++) this._combQ[i] = this._hQuarter[i] * 2.2 + this._gQuarter[i] * 0.25;
+      boxBlur(this._combQ, this._farQ, this._tmpQ, W4, H4, 10, 2);
+      for (let i = 0; i < N4 * 3; i++) {
+        this._combQ[i] = this._midQ[i] * 0.75 + this._heroQ[i] * 3.8 + this._farQ[i] * 5.2;
+      }
+      upsample2x(this._combQ, W4, H4, this._upMidHalf, W2, H2);
+      for (let i = 0; i < N2 * 3; i++) this._upMidHalf[i] += this._nearHalf[i] * 0.78;
+      upsample2x(this._upMidHalf, W2, H2, this._diffFull, W, H);
+
+      const amb = this.themeIdx === 2 ? this.frostAmb : this.nightAmb;
+      for (let i = 0; i < N; i++) {
+        const vig = this.vignette[i], i3 = i * 3;
+        for (let c = 0; c < 3; c++) {
+          const d = this._diffFull[i3 + c];
+          const irr = (amb[i3 + c] + d / (1 + 0.36 * d)) * vig;
+          this._hdr[i3 + c] = this._albWork[i3 + c] * irr + this.emisBase[i3 + c];
+        }
+      }
+
+      // Star topper glow & cross rays
+      const starOn = Math.max(0, Math.min(1, (t - GROUP_WINDOWS["the star"][0]) / 0.25));
+      if (starOn > 0) {
+        const mul = starOn * (0.94 + 0.08 * Math.sin((2 * Math.PI * t) / BEAT_SEC));
+        const sr = (this.themeIdx === 2 ? 1.22 : 1.25) * mul;
+        const sg = (this.themeIdx === 2 ? 1.32 : 0.96) * mul;
+        const sb = (this.themeIdx === 2 ? 1.55 : 0.30) * mul;
+        for (let i = 0; i < N; i++) {
+          if (this.starMask[i]) {
+            this._hdr[i * 3] += sr; this._hdr[i * 3 + 1] += sg; this._hdr[i * 3 + 2] += sb;
+          }
+        }
+        for (let k = 1; k < 7; k++) {
+          const f = 0.35 * (1 - k / 7);
+          this._addHdr(172 + k, 36, sr * f, sg * f, sb * f);
+          this._addHdr(172 - k, 36, sr * f, sg * f, sb * f);
+          this._addHdr(172, 36 - k, sr * f, sg * f, sb * f);
+        }
+      }
+
+      this._renderFire(t);
+
+      // Pinpoint bulb/flame/star emissive cores
+      for (const lt of this.lights) {
+        const w = lt._w;
+        if (w <= 0.005) continue;
+        const c = lt.palettes[this.themeIdx];
+        const cr = c[0] * w, cg = c[1] * w, cb = c[2] * w;
+        this._addHdr(lt.xi, lt.yi, cr * 1.45, cg * 1.45, cb * 1.45);
+        if (lt.kind === "flame") {
+          this._addHdr(lt.xi, lt.yi - 1, cr * 1.10, cg * 1.10, cb * 1.10);
+          this._addHdr(lt.xi, lt.yi + 1, 1.05 * w * 0.95, 0.62 * w * 0.95, 0.16 * w * 0.95);
+          this._addHdr(lt.xi - 1, lt.yi, cr * 0.55, cg * 0.55, cb * 0.55);
+          this._addHdr(lt.xi + 1, lt.yi, cr * 0.55, cg * 0.55, cb * 0.55);
+        } else if (lt.kind === "star") {
+          this._addHdr(lt.xi + 1, lt.yi, cr * 0.60, cg * 0.60, cb * 0.60);
+          this._addHdr(lt.xi - 1, lt.yi, cr * 0.60, cg * 0.60, cb * 0.60);
+          this._addHdr(lt.xi, lt.yi + 1, cr * 0.60, cg * 0.60, cb * 0.60);
+          this._addHdr(lt.xi, lt.yi - 1, cr * 0.60, cg * 0.60, cb * 0.60);
+        }
+      }
+
+      // Outdoor window aurora, shooting stars, Santa sleigh, fireworks, snow
+      if (this.auroraEnabled || this.themeIdx === 2) {
+        for (let y = 28; y < 128; y++) {
+          for (let x = 207; x < W; x++) {
+            const i = y * W + x;
+            if (this.windowSkyOnly[i]) {
+              const b1 = Math.exp(-(((y - 56 - 11 * Math.sin(x * 0.14 + t * 0.9)) / 10) ** 2));
+              const b2 = Math.exp(-(((y - 76 - 9 * Math.cos(x * 0.11 - t * 0.7)) / 12) ** 2));
+              const sh = 0.65 + 0.35 * Math.sin(x * 0.35 + t * 2.2);
+              this._hdr[i * 3] += (b1 * 0.08 + b2 * 0.16) * sh;
+              this._hdr[i * 3 + 1] += (b1 * 0.42 + b2 * 0.20) * sh;
+              this._hdr[i * 3 + 2] += (b1 * 0.24 + b2 * 0.46) * sh;
+            }
+          }
+        }
+      }
+      if (this.shootingStar) {
+        const st = this.shootingStar;
+        const fade = Math.sin((st.age / st.life) * Math.PI);
+        const hx = st.x0 + st.vx * st.age, hy = st.y0 + st.vy * st.age;
+        for (let seg = 0; seg < 10; seg++) {
+          const px = Math.round(hx - st.vx * seg * 0.018), py = Math.round(hy - st.vy * seg * 0.018);
+          if (py >= 28 && py < 178 && px >= 207 && px < W && this.windowPaneOpen[py * W + px]) {
+            const k = fade * (1 - seg / 10) ** 1.6;
+            this._addHdr(px, py, 1.25 * k, 1.30 * k, 1.48 * k);
+          }
+        }
+      }
+      if (this.santaFlight >= 0) {
+        const uS = Math.min(1, this.santaFlight / 3.6);
+        const sxs = 242 - uS * 39, sys = 47 - 4 * Math.sin(uS * Math.PI);
+        for (let tr = 1; tr < 11; tr++) {
+          const tx = Math.round(sxs + tr * 1.4), ty = Math.round(sys + Math.sin(tr * 0.9 + t * 8) * 0.9);
+          if (ty >= 28 && ty < 126 && tx >= 207 && tx < W && this.windowSkyOnly[ty * W + tx]) {
+            const k = 0.65 * (1 - tr / 11);
+            this._addHdr(tx, ty, 1.2 * k, 0.95 * k, 0.45 * k);
+          }
+        }
+        for (const p of [[0,0],[1,0],[2,0],[1,-1],[2,-1],[3,0],[-3,0],[-5,0],[-8,-1],[-10,-1]]) {
+          const px = Math.round(sxs + p[0]), py = Math.round(sys + p[1]);
+          if (py >= 28 && py < 126 && px >= 207 && px < W && this.windowSkyOnly[py * W + px]) {
+            const hi = (py * W + px) * 3;
+            this._hdr[hi] = 0.04; this._hdr[hi + 1] = 0.04; this._hdr[hi + 2] = 0.06;
+          }
+        }
+        const nx = Math.round(sxs - 11), ny = Math.round(sys - 1);
+        if (ny >= 28 && ny < 126 && nx >= 207 && nx < W && this.windowSkyOnly[ny * W + nx]) {
+          const hi = (ny * W + nx) * 3;
+          this._hdr[hi] = 1.65; this._hdr[hi + 1] = 0.18; this._hdr[hi + 2] = 0.16;
+        }
+      }
+      for (const fw of this.fireworks) {
+        const ix = Math.round(fw[0]), iy = Math.round(fw[1]);
+        if (iy >= 28 && iy < 176 && ix >= 207 && ix < W && this.windowSkyOnly[iy * W + ix]) {
+          const f = (1 - fw[4] / fw[5]) ** 1.2 * 1.45;
+          this._addHdr(ix, iy, fw[6] * f, fw[7] * f, fw[8] * f);
+        }
+      }
+      if (this.blizzardEnabled || this.themeIdx === 2) {
+        for (const pt of [[210, 31], [221, 30], [226, 31], [238, 30], [210, 81], [226, 81], [210, 131]]) {
+          if (this.windowPaneOpen[pt[1] * W + pt[0]]) {
+            const f = 0.55 + 0.35 * Math.sin(t * 3.1 + pt[0]);
+            this._addHdr(pt[0], pt[1], 0.45 * f, 0.58 * f, 0.80 * f);
+          }
+        }
+      }
+      const spMul = this.blizzardEnabled ? 2.15 : 1.0, vxBias = this.blizzardEnabled ? -10.5 : 0.0;
+      for (const sf of this.snowflakes) {
+        if (!sf[5] && !this.blizzardEnabled) continue;
+        const sy = Math.round(28 + (((sf[1] - 28 + t * sf[2] * spMul) % 150) + 150) % 150);
+        const sx = Math.round(207 + (((sf[0] - 207 + t * (sf[3] + vxBias) + 2.2 * Math.sin(t * 1.5 + sf[4])) % 33) + 33) % 33);
+        if (sy >= 0 && sy < H && sx >= 0 && sx < W && this.windowPaneOpen[sy * W + sx]) {
+          const hi = (sy * W + sx) * 3;
+          const r = sf[5] ? 0.76 : 0.50, g = sf[5] ? 0.84 : 0.58, b = sf[5] ? 0.96 : 0.72;
+          if (this._hdr[hi] < r) this._hdr[hi] = r;
+          if (this._hdr[hi + 1] < g) this._hdr[hi + 1] = g;
+          if (this._hdr[hi + 2] < b) this._hdr[hi + 2] = b;
+        }
+      }
+
+      // Ambient mug steam, breathing cat + pet heart, baubles, fireflies, dust motes, greeting
+      const fireProg = t >= GROUP_WINDOWS["the fire"][0] ? smooth((t - GROUP_WINDOWS["the fire"][0]) / 0.85) : 0;
+      if (fireProg > 0.15 || t > 2.5) {
+        const sl = 0.35 + 0.55 * fireProg;
+        for (let s = 0; s < 6; s++) {
+          const ph = (t * 0.65 + s * 0.17) % 1;
+          this._addHdr(Math.round(104 + 1.8 * Math.sin(t * 2.4 + ph * 6 + s)), Math.round(202 - ph * 16), 0.28 * (1 - ph) * sl, 0.24 * (1 - ph) * sl, 0.20 * (1 - ph) * sl);
+        }
+      }
+      const breath = 0.5 + 0.5 * Math.sin(t * 1.45);
+      this._addHdr(121, 238, 0.10 * breath, 0.05 * breath, 0.02 * breath);
+      this._addHdr(122, 238, 0.10 * breath, 0.05 * breath, 0.02 * breath);
+      if (this.catPurr > 0.05) {
+        const hy = Math.round(233 - (1 - this.catPurr) * 9);
+        for (const d of [[-1,-1],[1,-1],[-2,0],[-1,0],[0,0],[1,0],[2,0],[-1,1],[0,1],[1,1],[0,2]]) {
+          this._addHdr(115 + d[0], hy + d[1], 1.45 * this.catPurr, 0.32 * this.catPurr, 0.42 * this.catPurr);
+        }
+      }
+      if (this.firefliesEnabled) {
+        const ffc = this.themeIdx === 2 ? [0.75, 1.45, 1.65] : [1.55, 1.25, 0.42];
+        for (const ff of this.fireflies) {
+          const fx = Math.round(ff[0] + ff[2] * Math.sin(t * ff[3] + ff[4]));
+          const fy = Math.round(ff[1] + ff[2] * 0.55 * Math.cos(t * ff[3] * 1.3 + ff[4] * 1.7));
+          const p = Math.max(0, 0.45 + 0.55 * Math.sin(t * 3.8 + ff[4] * 3));
+          this._addHdr(fx, fy, ffc[0] * p * 1.35, ffc[1] * p * 1.35, ffc[2] * p * 1.35);
+          for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) this._addHdr(fx + d[0], fy + d[1], ffc[0] * p * 0.4, ffc[1] * p * 0.4, ffc[2] * p * 0.4);
+        }
+      }
+      const roomLit = smooth((t - 4.0) / 5.0);
+      if (roomLit > 0.25) {
+        const gps = [[166, 92], [182, 118], [150, 142], [192, 162], [168, 174]];
+        gps.forEach((gp, gi) => {
+          const gl = Math.max(0, Math.sin(t * 2.5 + gi * 1.9) - 0.72) * 3.5;
+          if (gl > 0.05) {
+            const k = gl * roomLit;
+            this._addHdr(gp[0], gp[1], 1.1 * k, 0.95 * k, 0.65 * k);
+            for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) this._addHdr(gp[0] + d[0], gp[1] + d[1], 0.49 * k, 0.42 * k, 0.29 * k);
+          }
+        });
+      }
+      if (roomLit > 0.05) {
+        for (const dm of this.dustMotes) {
+          const dy = Math.round(45 + ((((dm[1] - 45 - t * dm[2]) % 175) + 175) % 175));
+          const dx = Math.round(dm[0] + 2.5 * Math.sin(t * 0.8 + dm[3]));
+          const tw = Math.max(0, Math.sin(t * 2.2 + dm[3])) * 0.35 * roomLit;
+          if (tw > 0.02) this._addHdr(dx, dy, 1.1 * tw, 0.88 * tw, 0.48 * tw);
+        }
+      }
+      for (const sp of this.sparks) {
+        const f = (1 - sp[4] / sp[5]) * 1.45;
+        this._addHdr(Math.round(sp[0]), Math.round(sp[1]), sp[6] * f, sp[7] * f, sp[8] * f);
+      }
+
+      // Animated MERRY CHRISTMAS dot-matrix greeting over the lower hearth rug (t >= 15.95s)
+      if (t >= 15.95 && this._greetGlyphs.length) {
+        const lFade = t < 19.90 ? 1.0 : Math.max(0, Math.min(1, (LOOP - t) / 0.30));
+        if (lFade > 0.01) {
+          const gDim = this.dimmerEnabled ? 0.55 : 1.0;
+          const swX = 80 + ((t - 15.95) * 62) % 148;
+          for (const g of this._greetGlyphs) {
+            const tOn = 15.95 + g.idx * 0.105;
+            if (t < tOn) continue;
+            const u = Math.min(1, (t - tOn) / 0.24);
+            const uS = u * u * (3 - 2 * u);
+            const flash = 1 + 0.72 * Math.sin(u * Math.PI);
+            const y0 = g.y0 + Math.round((1 - uS) * 2);
+            const x0 = g.x0;
+            const sheen = 1 + 0.42 * Math.exp(-(((x0 + g.gw * 0.5 - swX) / 14) ** 2));
+            const aMul = uS * lFade * flash * sheen * gDim;
+            let col;
+            if (this.themeIdx === 1) {
+              const fc = FESTIVAL_COLORS[g.idx % FESTIVAL_COLORS.length];
+              col = [fc[0] * 0.92, fc[1] * 0.92, fc[2] * 0.92];
+            } else if (this.themeIdx === 2) col = [1.05, 1.32, 1.62];
+            else if (this.themeIdx === 3) col = (g.idx % 2 === 0) ? [1.55, 0.24, 0.26] : [1.48, 1.44, 1.36];
+            else col = [1.45, 1.12, 0.44];
+
+            for (let r = 0; r < g.gh; r++) {
+              const py = y0 + r;
+              if (py < 0 || py >= H) continue;
+              for (let c = 0; c < g.gw; c++) {
+                const px = x0 + c;
+                if (px < 0 || px >= W) continue;
+                const a = g.mask[r * g.gw + c] * aMul;
+                if (a > 0.005) {
+                  const hi = (py * W + px) * 3;
+                  this._hdr[hi] += col[0] * a;
+                  this._hdr[hi + 1] += col[1] * a;
+                  this._hdr[hi + 2] += col[2] * a;
+                }
+              }
+            }
+          }
+          const stU = smooth((t - 16.30) / 0.45) * lFade * gDim;
+          if (stU > 0.02) {
+            const sc = this.themeIdx === 2 ? [1.18, 1.40, 1.68] : [1.52, 1.24, 0.52];
+            [[102, 255], [186, 255]].forEach((pt, k) => {
+              const tw = (0.65 + 0.35 * Math.sin(t * 4.2 + k * 2.1)) * stU;
+              this._addHdr(pt[0], pt[1], sc[0] * tw * 1.15, sc[1] * tw * 1.15, sc[2] * tw * 1.15);
+              for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) {
+                this._addHdr(pt[0] + d[0], pt[1] + d[1], sc[0] * tw * 0.45, sc[1] * tw * 0.45, sc[2] * tw * 0.45);
+              }
+            });
+          }
+        }
+      }
+
+      // Bloom pass
+      for (let i = 0; i < N * 3; i++) this._brightFull[i] = Math.max(0, this._hdr[i] - 0.58);
+      for (let y = 0; y < H2; y++) {
+        for (let x = 0; x < W2; x++) {
+          const si = ((y * 2) * W + (x * 2)) * 3;
+          const di = (y * W2 + x) * 3;
+          this._brightHalf[di] = this._brightFull[si];
+          this._brightHalf[di + 1] = this._brightFull[si + 1];
+          this._brightHalf[di + 2] = this._brightFull[si + 2];
+        }
+      }
+      boxBlur(this._brightHalf, this._bloomHalf, this._tmpHalf, W2, H2, 4, 2);
+      upsample2x(this._bloomHalf, W2, H2, this._bloomFull, W, H);
+      boxBlur(this._brightFull, this._tightFull, this._tmpFull, W, H, 1, 1);
+
+      for (let i = 0; i < N; i++) {
+        const hi = i * 3, bi = i * 4;
+        for (let c = 0; c < 3; c++) {
+          const h = this._hdr[hi + c] + this._bloomFull[hi + c] * 0.22 + this._tightFull[hi + c] * 0.24;
+          const v = Math.min(1, Math.max(0, h / (1 + 0.22 * h)));
+          this.rgbBytes[bi + c] = Math.round(v * 255);
+        }
+        this.rgbBytes[bi + 3] = 255;
+      }
+    }
+  }
+
+  // Export for headless Node sanity check if running outside DOM
+  if (typeof window === "undefined") {
+    globalThis.__RoomTest = Room;
+    return;
+  }
+
+  // Pure Christmas Music Web Audio Synthesizer (chimes + celesta + harp + strings, zero noise/drums)
+  let audioCtx = null, masterGain = null, musicStarted = false, isMuted = false;
+
+  function buildChristmasMusicBuffer(ctx) {
+    const total = Math.round(LOOP * SAMPLE_RATE);
+    const L = new Float32Array(total), R = new Float32Array(total);
+    const midiHz = (m) => 440 * 2 ** ((m - 69) / 12);
+
+    function addNote(s, d, m, amp, pan, inst) {
+      const i0 = Math.max(0, Math.floor(s * SAMPLE_RATE));
+      const i1 = Math.min(total, i0 + Math.floor((d + 0.65) * SAMPLE_RATE));
+      if (i1 <= i0) return;
+      const freq = midiHz(m);
+      const gl = amp * Math.cos(((pan + 1) * Math.PI) / 4);
+      const gr = amp * Math.sin(((pan + 1) * Math.PI) / 4);
+      for (let idx = i0; idx < i1; idx++) {
+        const t = (idx - i0) / SAMPLE_RATE;
+        let sig = 0;
+        if (inst === "bell") {
+          const rel = Math.max(0, Math.min(1, (t - d) / 0.35));
+          const env = Math.min(t / 0.015, 1) * Math.exp(-t * 2.6) * (1 - rel);
+          sig = (0.74 * Math.sin(2 * Math.PI * freq * t) +
+            0.22 * Math.sin(4 * Math.PI * freq * t) * Math.exp(-t * 4.5) +
+            0.08 * Math.sin(6 * Math.PI * freq * t) * Math.exp(-t * 8.5)) * env;
+        } else if (inst === "celesta") {
+          const env = Math.min(t / 0.01, 1) * Math.exp(-t * 4.2);
+          sig = (0.82 * Math.sin(2 * Math.PI * freq * t) + 0.22 * Math.sin(4 * Math.PI * freq * t) * Math.exp(-t * 8.0)) * env;
+        } else if (inst === "pad") {
+          const env = Math.min(t / 0.22, 1) * Math.max(0, Math.min(1, (d + 0.45 - t) / 0.45));
+          sig = 0.5 * (Math.sin(2 * Math.PI * freq * 0.9985 * t) + Math.sin(2 * Math.PI * freq * 1.0015 * t) +
+            0.24 * Math.sin(4 * Math.PI * freq * t)) * env;
+        } else {
+          const rel = Math.max(0, Math.min(1, (t - d - 0.25) / 0.25));
+          const env = Math.min(t / 0.014, 1) * Math.exp(-t * 2.3) * (1 - rel);
+          sig = (0.80 * Math.sin(2 * Math.PI * freq * t) + 0.22 * Math.sin(4 * Math.PI * freq * t) * Math.exp(-t * 5.0)) * env;
+        }
+        L[idx] += sig * gl;
+        R[idx] += sig * gr;
+      }
+    }
+
+    const chords = [
+      [0, 4, [50, 57, 62, 66], [54, 57, 61, 66]],
+      [4, 8, [50, 57, 62, 66], [50, 54, 57, 61]],
+      [12, 8, [47, 54, 59, 62], [47, 50, 54, 57]],
+      [20, 8, [40, 47, 52, 55], [47, 52, 55, 59]],
+      [28, 8, [45, 52, 57, 61], [49, 52, 55, 57]],
+    ];
+    for (const [b0, db, hp, pd] of chords) {
+      pd.forEach((pm, idx) => addNote(b0 * BEAT_SEC, db * BEAT_SEC * 0.96, pm, 0.068, -0.4 + (0.8 * idx) / 3, "pad"));
+      for (let st = 0; st < db * 2; st++) {
+        addNote((b0 + st * 0.5) * BEAT_SEC, 0.75 * BEAT_SEC, hp[st % hp.length], st % 4 === 0 ? 0.095 : 0.065, -0.25 + 0.5 * ((st % 4) / 3), "harp");
+      }
+      if (b0 >= 4) {
+        for (let st = 0; st < db * 2; st++) {
+          addNote((b0 + st * 0.5) * BEAT_SEC, 0.5 * BEAT_SEC, pd[st % pd.length] + 24, 0.03, st % 2 === 0 ? 0.3 : -0.3, "celesta");
+        }
+      }
+    }
+
+    const melody = [
+      [0.0, 0.85, 81], [1.0, 0.85, 78], [2.0, 0.85, 74], [3.0, 0.85, 73],
+      [4.0, 1.40, 78], [5.5, 0.90, 78], [6.5, 0.95, 76], [7.5, 1.35, 71],
+      [9.0, 0.48, 78], [9.5, 0.48, 78], [10.0, 0.90, 79], [11.0, 1.25, 76],
+      [12.5, 0.48, 74], [13.0, 0.48, 74], [13.5, 0.95, 78], [14.5, 0.48, 78],
+      [15.0, 0.90, 79], [16.0, 1.20, 76], [17.5, 0.48, 73], [18.0, 0.48, 74],
+      [18.5, 0.90, 76], [19.5, 0.90, 78],
+      [20.5, 1.45, 76], [22.0, 1.40, 74], [23.5, 0.48, 71], [24.0, 0.48, 76],
+      [24.5, 0.48, 76], [25.0, 0.90, 78], [26.0, 1.50, 74],
+      [28.0, 0.48, 71], [28.5, 0.48, 73], [29.0, 0.95, 74], [30.0, 0.95, 73],
+      [31.0, 0.95, 71], [32.0, 1.55, 69], [34.0, 0.90, 76], [35.0, 0.95, 74],
+    ];
+    for (const [bs, db, nt] of melody) {
+      addNote(bs * BEAT_SEC, db * BEAT_SEC, nt, 0.165, -0.06, "bell");
+      addNote(bs * BEAT_SEC + 0.015, db * BEAT_SEC, nt - 12, 0.055, 0.08, "bell");
+    }
+
+    const wetL = new Float32Array(L), wetR = new Float32Array(R);
+    for (const [ms, g] of [[72, 0.16], [121, 0.11], [188, 0.07]]) {
+      const ds = Math.round((ms * SAMPLE_RATE) / 1000);
+      for (let i = 0; i < total; i++) {
+        const si = (i - ds + total) % total;
+        wetL[i] += R[si] * g;
+        wetR[i] += L[si] * g;
+      }
+    }
+    let peak = 0;
+    for (let i = 0; i < total; i++) {
+      const al = Math.abs(wetL[i]), ar = Math.abs(wetR[i]);
+      if (al > peak) peak = al;
+      if (ar > peak) peak = ar;
+    }
+    const fadeN = Math.round(0.04 * SAMPLE_RATE);
+    const buf = ctx.createBuffer(2, total, SAMPLE_RATE);
+    const ch0 = buf.getChannelData(0), ch1 = buf.getChannelData(1);
+    const sc = peak > 0.85 ? (0.82 / peak) : 1.0;
+    for (let i = 0; i < total; i++) {
+      let edge = 1.0;
+      if (i < fadeN) edge = i / fadeN;
+      else if (i >= total - fadeN) edge = (total - 1 - i) / fadeN;
+      ch0[i] = Math.tanh(wetL[i] * sc) * edge;
+      ch1[i] = Math.tanh(wetR[i] * sc) * edge;
+    }
+    return buf;
+  }
+
+  function ensureMusic() {
+    if (musicStarted) {
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      return;
+    }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    try {
+      audioCtx = new AC({ sampleRate: SAMPLE_RATE });
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = isMuted ? 0 : 0.85;
+      masterGain.connect(audioCtx.destination);
+      const src = audioCtx.createBufferSource();
+      src.buffer = buildChristmasMusicBuffer(audioCtx);
+      src.loop = true;
+      src.connect(masterGain);
+      src.start(0);
+      musicStarted = true;
+      if (audioCtx.state === "running") pillEl.classList.add("hidden");
+    } catch (_) {}
+  }
+
+  const canvas = document.getElementById("view");
+  const ctx = canvas.getContext("2d", { alpha: false });
+  ctx.imageSmoothingEnabled = false;
+
+  const lowCanvas = document.createElement("canvas");
+  lowCanvas.width = W; lowCanvas.height = H;
+  const lowCtx = lowCanvas.getContext("2d");
+  const lowImg = lowCtx.createImageData(W, H);
+
+  // Precompute 720x870 3x3 phosphor DOT_KERNEL multiply layer
+  const dotCanvas = document.createElement("canvas");
+  dotCanvas.width = CANVAS_W; dotCanvas.height = CANVAS_H;
+  const dotCtx = dotCanvas.getContext("2d");
+  const dotData = dotCtx.createImageData(CANVAS_W, CANVAS_H);
+  for (let y = 0; y < CANVAS_H; y++) {
+    const ky = y % CELL;
+    for (let x = 0; x < CANVAS_W; x++) {
+      const kx = x % CELL;
+      const v = Math.round(DOT_KERNEL[ky * CELL + kx] * 255);
+      const di = (y * CANVAS_W + x) * 4;
+      dotData.data[di] = v; dotData.data[di + 1] = v; dotData.data[di + 2] = v; dotData.data[di + 3] = 255;
+    }
+  }
+  dotCtx.putImageData(dotData, 0, 0);
+
+  const badgeEl = document.getElementById("badge");
+  const pillEl = document.getElementById("audioPill");
+  const room = new Room();
+
+  let paused = false, animT = 0, badgeTimer = 0, dragging = false, lastDrag = 0;
+  function notify(text, sec = 2.0) {
+    badgeEl.textContent = text;
+    badgeEl.style.opacity = "1";
+    badgeTimer = sec;
+  }
+
+  pillEl.addEventListener("click", (e) => {
+    e.stopPropagation();
+    ensureMusic();
+    if (audioCtx) audioCtx.resume().then(() => pillEl.classList.add("hidden"));
+  });
+
+  function canvasCoords(ev) {
+    const r = canvas.getBoundingClientRect();
+    return [((ev.clientX - r.left) / Math.max(r.width, 1)) * W, ((ev.clientY - r.top) / Math.max(r.height, 1)) * H];
+  }
+
+  canvas.addEventListener("pointerdown", (ev) => {
+    ensureMusic();
+    if (audioCtx && audioCtx.state === "running") pillEl.classList.add("hidden");
+    dragging = true;
+    const [gx, gy] = canvasCoords(ev);
+    notify(room.handleClick(gx, gy), 1.2);
+  });
+  window.addEventListener("pointerup", () => { dragging = false; });
+  canvas.addEventListener("pointermove", (ev) => {
+    if (!dragging) return;
+    const now = performance.now();
+    if (now - lastDrag > 32) {
+      lastDrag = now;
+      const [gx, gy] = canvasCoords(ev);
+      room.spawnSparkBurst(gx, gy, 5, gx >= 20 && gx <= 98 && gy >= 132 && gy <= 212);
+    }
+  });
+
+  window.addEventListener("keydown", (ev) => {
+    ensureMusic();
+    if (audioCtx && audioCtx.state === "running") pillEl.classList.add("hidden");
+    const k = ev.key.toLowerCase();
+    if (k === " ") {
+      ev.preventDefault();
+      paused = !paused;
+      if (audioCtx) paused ? audioCtx.suspend() : audioCtx.resume();
+    } else if (k === "r") {
+      animT = 0; paused = false; notify("Replaying from dark", 1.6);
+    } else if (k === "n") {
+      animT = 16.2; notify("Cozy Finale", 1.4);
+    } else if (k === "m") {
+      isMuted = !isMuted;
+      if (masterGain) masterGain.gain.value = isMuted ? 0 : 0.85;
+      notify(isMuted ? "Music Muted" : "Music On", 1.3);
+    } else if (k === "c") {
+      room.themeIdx = (room.themeIdx + 1) % THEME_NAMES.length;
+      notify("Theme: " + THEME_NAMES[room.themeIdx], 1.8);
+    } else if (k >= "1" && k <= "4") {
+      room.themeIdx = Number(k) - 1;
+      notify("Theme: " + THEME_NAMES[room.themeIdx], 1.8);
+    } else if (k === "l") {
+      room.patternIdx = (room.patternIdx + 1) % PATTERN_NAMES.length;
+      notify("Pattern: " + PATTERN_NAMES[room.patternIdx], 1.8);
+    } else if (k === "b") {
+      room.fireModeIdx = (room.fireModeIdx + 1) % FIRE_MODES.length;
+      notify("Hearth Fire: " + FIRE_MODES[room.fireModeIdx], 1.8);
+    } else if (k === "e") {
+      room.firefliesEnabled = !room.firefliesEnabled;
+      notify(room.firefliesEnabled ? "Fireflies On" : "Fireflies Off", 1.5);
+    } else if (k === "k") {
+      room.triggerWindowFirework();
+      notify("Window Firework!", 1.5);
+    } else if (k === "f") {
+      room.fireFlare = 1.0; room.spawnSparkBurst(58, 194, 28, true); notify("Fire Stoked!", 1.3);
+    } else if (k === "s") {
+      room.blizzardEnabled = !room.blizzardEnabled; notify(room.blizzardEnabled ? "Blizzard On" : "Gentle Snow", 1.5);
+    } else if (k === "a") {
+      room.auroraEnabled = !room.auroraEnabled; notify(room.auroraEnabled ? "Aurora On" : "Aurora Off", 1.5);
+    } else if (k === "g") {
+      room.triggerSantaFlight(); notify("Santa Sleigh Flyby!", 2.0);
+    } else if (k === "d") {
+      room.dimmerEnabled = !room.dimmerEnabled; notify(room.dimmerEnabled ? "Midnight Dimmer On" : "Full Glow", 1.6);
+    } else if (k === "w") {
+      animT = Math.max(animT, 16.5);
+      room.auroraEnabled = true; room.firefliesEnabled = true; room.patternIdx = 1; room.fireFlare = 1.0;
+      room.triggerSantaFlight(); room.triggerShootingStar(); room.triggerWindowFirework();
+      room.spawnSparkBurst(172, 88, 34, false);
+      notify("Christmas Eve Wish!", 2.4);
+    } else if (k === "h" || k === "?") {
+      notify(
+        "C / 1-4: Themes  |  L: Pattern  |  B: Fire Color\n" +
+        "E: Fireflies  |  K: Fireworks  |  D: Midnight Dimmer\n" +
+        "F: Stoke Fire  |  G: Santa Sleigh  |  S: Blizzard  |  A: Aurora\n" +
+        "W: Wish Finale  |  N/R: Finale/Replay  |  Space/M: Pause/Mute",
+        4.5
+      );
+    }
+  });
+
+  // Attempt immediate audio start; keep friendly click-pill visible if blocked by browser policy
+  ensureMusic();
+
+  let prev = performance.now();
+  function frame(now) {
+    const dt = Math.min((now - prev) / 1000, 0.10);
+    prev = now;
+    if (!paused) {
+      animT = (animT + dt) % LOOP;
+      room.stepEffects(dt, animT);
+    }
+    if (badgeTimer > 0) {
+      badgeTimer = Math.max(0, badgeTimer - dt);
+      if (badgeTimer <= 0) badgeEl.style.opacity = "0";
+    }
+
+    room.renderFrame(animT);
+    lowImg.data.set(room.rgbBytes);
+    lowCtx.putImageData(lowImg, 0, 0);
+
+    ctx.globalCompositeOperation = "source-over";
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(lowCanvas, 0, 0, CANVAS_W, CANVAS_H);
+    ctx.globalCompositeOperation = "multiply";
+    ctx.drawImage(dotCanvas, 0, 0);
+
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
