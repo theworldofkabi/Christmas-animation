@@ -12,7 +12,7 @@ Interactive **240×290** (`720×870` via `3×3` phosphor dot shader) procedural 
 
 ## Run in Browser / Vercel
 
-Open `index.html` directly or deploy the repository root cleanly as a static site (no build step required).
+Open `public/index.html` or deploy the repository directly on Vercel (`vercel.json` serves `public/index.html` as a static site with zero build step required).
 
 ## Run Desktop Python Version
 

@@ -24,15 +24,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      max-width: 98vw;
-      max-height: 98vh;
-      aspect-ratio: 240 / 290;
+      width: min(96vw, calc(96vh * 240 / 290));
+      height: min(96vh, calc(96vw * 290 / 240));
     }
     canvas#view {
       width: 100%;
       height: 100%;
-      max-height: 98vh;
-      max-width: calc(98vh * 240 / 290);
       display: block;
       image-rendering: pixelated;
       image-rendering: crisp-edges;
