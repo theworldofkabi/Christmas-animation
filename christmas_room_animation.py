@@ -1,11 +1,11 @@
 """Cozy Christmas fireplace room dot-matrix animation.
 
-Self-contained interactive Pygame animation on a 240x290 logical canvas
-rendered with a 3x3 phosphor dot shader (720x870 native), multi-resolution
-Gaussian bloom, sequential holiday lighting choreography, turbulent hearth fire,
-swaying stockings, sleeping fireplace cat, steaming cocoa mug, winter aurora &
-shooting stars, interactive mouse sparkles, theme palettes, and synthesized
-80s synth-chime + sleigh-bell audio.
+Self-contained Pygame animation on a 240x290 logical canvas rendered with a
+3x3 phosphor dot shader (720x870 native), multi-resolution Gaussian bloom,
+sequential holiday lighting choreography, turbulent hearth fire, swaying
+stockings, sleeping fireplace cat, steaming cocoa mug, Northern Lights Aurora,
+swirling Blizzard snowfall, glowing Fireflies, Winter Frost crystal theme,
+animated MERRY CHRISTMAS greeting, and pure synthesized Christmas music.
 """
 
 from __future__ import annotations
@@ -63,10 +63,6 @@ GROUP_WINDOWS: Dict[str, Tuple[float, float]] = {
     "little trees": (14.00, 14.75),
     "the fire": (14.80, 16.00),
 }
-
-THEME_NAMES = ("Classic Gold", "Festival Multicolor", "Winter Frost", "Candy Cane")
-PATTERN_NAMES = ("Steady Twinkle", "Golden Wave", "Sparkle Chase", "Cozy Breathe")
-FIRE_MODES = ("Cozy Ember", "Mystic Cobalt", "Emerald Magic", "Phoenix Prism")
 
 # Crisp 5x7 dot-matrix glyphs for animated MERRY CHRISTMAS greeting
 _FONT_5X7: Dict[str, Tuple[str, ...]] = {
@@ -185,15 +181,6 @@ FBM_FINE = fbm(XX * 0.65, YY * 0.65, 3)
 FBM_MED = fbm(XX * 0.22, YY * 0.22, 3)
 CELL_HASH = hash2(np.floor(XX), np.floor(YY))
 
-# Palette colors for Festival Multicolor theme
-FESTIVAL_COLORS = (
-    np.array([1.68, 0.24, 0.20], dtype=np.float32),  # Ruby
-    np.array([0.32, 1.58, 0.54], dtype=np.float32),  # Emerald
-    np.array([0.36, 0.82, 1.78], dtype=np.float32),  # Sapphire
-    np.array([1.66, 1.20, 0.34], dtype=np.float32),  # Amber gold
-    np.array([1.52, 0.48, 1.58], dtype=np.float32),  # Magenta violet
-)
-
 
 # ---------------------------------------------------------------------------
 # Scene & Light Builder
@@ -254,11 +241,10 @@ class Room:
         vig_floor = 1.0 - 0.58 * smooth((XX - 145.0) / 110.0) * smooth((YY - 230.0) / 60.0)
         self.vignette = vig_floor.astype(np.float32)
 
-        # Nighttime baseline illumination (clean dark ambiance without blue tree wash)
+        # Frosted nighttime baseline illumination
         moon_bounce = rgb(0.025, 0.035, 0.065)[None, None, :] * (
             np.exp(-((XX - 226.0) ** 2 / 3600.0 + (YY - 120.0) ** 2 / 7500.0))[:, :, None]
         )
-        self.night_amb = (rgb(0.045, 0.055, 0.088)[None, None, :] + moon_bounce).astype(np.float32)
         self.frost_amb = (rgb(0.048, 0.070, 0.135)[None, None, :] + moon_bounce * 1.45).astype(np.float32)
 
         # Precompute fire bounce * vignette together & fast scroll-tile fire turbulence
@@ -287,31 +273,10 @@ class Room:
         self._tight_bloom = np.zeros((H, W, 3), dtype=np.float32)
         self._ldr = np.zeros((H, W, 3), dtype=np.float32)
 
-        # Interactive & ambient special-feature state
-        self.theme_idx: int = 0
-        self.pattern_idx: int = 0
-        self.fire_mode_idx: int = 0
-        self.aurora_enabled: bool = True
-        self.blizzard_enabled: bool = False
-        self.dimmer_enabled: bool = False
-        self.fireflies_enabled: bool = True
-        self.fire_flare: float = 0.0
-        self.cat_purr: float = 0.0
-        self.shooting_star: dict | None = None
-        self.next_shooting_star_s: float = 6.8
-        self.santa_flight: float = -1.0  # -1 = inactive; [0..3.4] = active window crossing
-        self._auto_santa_done: bool = False
-        self.sparks: List[List[float]] = []  # [x, y, vx, vy, age, life, r, g, b]
-        self.fireworks: List[List[float]] = []  # [x, y, vx, vy, age, life, r, g, b]
-
+        # Active atmosphere: Aurora + Blizzard + Fireflies + Winter Frost
         self.snowflakes = self._init_snow(220)
-        self.dust_motes = self._init_dust_motes(28)
         self.fireflies = self._init_fireflies(28)
-        self._frost_crystals = [
-            (172.0 + (rng.uniform(-1, 1)) * ((3 + 55 * (yf ** 0.9)) * 0.85), 44.0 + yf * 153.0, rng.uniform(0, 6.28))
-            for rng in (random.Random(1226),)
-            for yf in [0.10 + (k / 11.0) * 0.84 for k in range(12)]
-        ]
+        self._frost_crystals = self._init_frost_crystals(26)
         self._build_greeting_overlay()
         self._prepare_light_arrays()
 
@@ -1289,23 +1254,14 @@ class Room:
         self.lt_xi4 = np.clip(self.lt_xi // 4, 0, W4 - 1)
         self.lt_yi4 = np.clip(self.lt_yi // 4, 0, H4 - 1)
 
-        base_cols = np.array([lt["col"] for lt in self.lights], dtype=np.float32)
-        self.lt_col_gold = base_cols
-
-        # Precompute Festival Multicolor, Winter Frost, and Candy Cane palette variants
-        fest_cols = base_cols.copy()
-        frost_cols = base_cols.copy()
-        candy_cols = base_cols.copy()
+        frost_cols = np.array([lt["col"] for lt in self.lights], dtype=np.float32)
         for i, lt in enumerate(self.lights):
             grp = lt["group"]
             if lt["kind"] == "bulb" and grp in ("tree lights", "garland", "wreath", "little trees", "red lights"):
-                fest_cols[i] = FESTIVAL_COLORS[(i * 7 + (1 if grp == "red lights" else 0)) % len(FESTIVAL_COLORS)]
                 frost_cols[i] = np.array([0.82, 1.18, 1.52], dtype=np.float32) if i % 3 == 0 else np.array([1.28, 1.32, 1.40], dtype=np.float32)
-                candy_cols[i] = np.array([1.65, 0.20, 0.22], dtype=np.float32) if i % 2 == 0 else np.array([1.52, 1.48, 1.42], dtype=np.float32)
             elif lt["kind"] == "star":
                 frost_cols[i] = np.array([1.45, 1.58, 1.85], dtype=np.float32)
-                candy_cols[i] = np.array([1.75, 0.35, 0.35], dtype=np.float32)
-        self.lt_palettes = (self.lt_col_gold, fest_cols, frost_cols, candy_cols)
+        self.lt_cols = frost_cols
         self.lt_order_norm = np.array([lt["order_key"] for lt in self.lights], dtype=np.float32)
 
         self.lt_power = np.array([lt["power"] for lt in self.lights], dtype=np.float32)
@@ -1328,21 +1284,9 @@ class Room:
             vy = float(rng.uniform(8.5, 23.0))
             vx = float(rng.uniform(-4.5, -1.2))
             phase = float(rng.uniform(0.0, 6.283))
-            foreground = idx < 42
+            foreground = idx < round(count * 0.38)
             flakes.append((x0, y0, vy, vx, phase, foreground))
         return flakes
-
-    def _init_dust_motes(self, count: int) -> List[Tuple[float, float, float, float]]:
-        rng = np.random.default_rng(2026)
-        return [
-            (
-                float(rng.uniform(22.0, 204.0)),
-                float(rng.uniform(45.0, 225.0)),
-                float(rng.uniform(1.8, 4.2)),
-                float(rng.uniform(0.0, 6.283)),
-            )
-            for _ in range(count)
-        ]
 
     def _init_fireflies(self, count: int) -> List[Tuple[float, float, float, float, float]]:
         rng = np.random.default_rng(1225)
@@ -1357,139 +1301,21 @@ class Room:
             for _ in range(count)
         ]
 
-    def trigger_window_firework(self) -> None:
-        """Spawn a dazzling multi-color firework burst inside the winter night window sky."""
-        rng = np.random.default_rng()
-        cx = float(rng.uniform(212.0, 236.0))
-        cy = float(rng.uniform(40.0, 88.0))
-        palette = (
-            (1.75, 0.35, 0.35),
-            (0.45, 1.65, 0.65),
-            (0.45, 1.15, 1.85),
-            (1.75, 1.40, 0.45),
-            (1.65, 0.55, 1.70),
-        )
-        col = palette[int(rng.integers(0, len(palette)))]
-        for k in range(22):
-            ang = k * (2.0 * math.pi / 22.0) + rng.uniform(-0.12, 0.12)
-            spd = rng.uniform(10.0, 22.0)
-            self.fireworks.append(
-                [cx, cy, math.cos(ang) * spd, math.sin(ang) * spd, 0.0, rng.uniform(0.7, 1.25), col[0], col[1], col[2]]
-            )
-        if len(self.fireworks) > 150:
-            self.fireworks = self.fireworks[-150:]
-
-    def spawn_spark_burst(
-        self, gx: float, gy: float, count: int = 20, flame_style: bool = False
-    ) -> None:
-        """Spawn interactive sparkles / embers at grid coordinates (gx, gy)."""
-        rng = np.random.default_rng()
-        for _ in range(count):
-            if flame_style:
-                ang = rng.uniform(-math.pi * 0.85, -math.pi * 0.15)
-                spd = rng.uniform(14.0, 38.0)
-                col = (1.55, rng.uniform(0.45, 0.95), 0.15)
-                life = rng.uniform(0.65, 1.35)
+    def _init_frost_crystals(self, count: int) -> List[Tuple[float, float, float]]:
+        rng = np.random.default_rng(1226)
+        out: List[Tuple[float, float, float]] = []
+        for i in range(count):
+            if i < 12:
+                yf = float(0.10 + rng.uniform(0.0, 0.84))
+                mhw = (3.0 + 55.0 * (yf ** 0.9)) * 0.85
+                out.append((float(172.0 + rng.uniform(-1.0, 1.0) * mhw), float(44.0 + yf * 153.0), float(rng.uniform(0.0, 6.283))))
+            elif i < 20:
+                a = float(rng.uniform(0.0, 6.283))
+                rr = float(15.0 + rng.uniform(0.0, 14.0))
+                out.append((float(60.0 + rr * math.cos(a)), float(47.0 + rr * math.sin(a)), float(rng.uniform(0.0, 6.283))))
             else:
-                ang = rng.uniform(0.0, 2.0 * math.pi)
-                spd = rng.uniform(8.0, 26.0)
-                if self.theme_idx == 1:
-                    col = tuple(float(c) for c in FESTIVAL_COLORS[int(rng.integers(0, len(FESTIVAL_COLORS)))])
-                elif self.theme_idx == 2:
-                    col = (0.95, 1.35, 1.65)
-                else:
-                    col = (1.55, rng.uniform(1.0, 1.4), 0.50)
-                life = rng.uniform(0.60, 1.15)
-            self.sparks.append(
-                [gx, gy, math.cos(ang) * spd, math.sin(ang) * spd, 0.0, life, col[0], col[1], col[2]]
-            )
-        if len(self.sparks) > 220:
-            self.sparks = self.sparks[-220:]
-
-    def trigger_shooting_star(self) -> None:
-        """Launch a shooting star across the night sky window pane."""
-        self.shooting_star = {
-            "x0": 238.0,
-            "y0": 32.0 + float((time.perf_counter() * 17.0) % 28.0),
-            "vx": -28.0,
-            "vy": 13.0,
-            "age": 0.0,
-            "life": 0.85,
-        }
-
-    def trigger_santa_flight(self) -> None:
-        """Launch Santa's sleigh and reindeer silhouette gliding across the winter window sky."""
-        self.santa_flight = 0.0
-
-    def handle_click(self, gx: float, gy: float) -> Tuple[str, str]:
-        """Handle mouse click on (240x290) canvas; returns (toast_tag, sfx_name)."""
-        if 205 <= gx <= W and 26 <= gy <= 180:
-            self.trigger_shooting_star()
-            return "Shooting Star!", "sleigh"
-        if 20 <= gx <= 98 and 132 <= gy <= 212:
-            self.fire_flare = 1.0
-            self.spawn_spark_burst(gx, gy, count=26, flame_style=True)
-            return "Fire Stoked!", "fire"
-        cat_cx, cat_cy = self._cat_hit_center
-        if (gx - cat_cx) ** 2 + (gy - cat_cy) ** 2 <= 14.0**2:
-            self.cat_purr = 1.0
-            self.spawn_spark_burst(cat_cx - 4.0, cat_cy - 5.0, count=8, flame_style=False)
-            return "Purr ~", "purr"
-        if 122 <= gx <= 228 and 182 <= gy <= 224:
-            self.spawn_spark_burst(gx, gy, count=24, flame_style=False)
-            return "Presents!", "sparkle"
-        self.spawn_spark_burst(gx, gy, count=20, flame_style=False)
-        return "Sparkle!", "sparkle"
-
-    def step_effects(self, dt: float, anim_t: float = 0.0) -> None:
-        """Advance interactive particles, shooting stars, Santa flight, and decays."""
-        if self.fire_flare > 0.0:
-            self.fire_flare = max(0.0, self.fire_flare - dt * 0.45)
-        if self.cat_purr > 0.0:
-            self.cat_purr = max(0.0, self.cat_purr - dt * 0.70)
-
-        if anim_t < 1.0:
-            self._auto_santa_done = False
-        elif anim_t >= 16.8 and not self._auto_santa_done and self.santa_flight < 0.0:
-            self._auto_santa_done = True
-            self.trigger_santa_flight()
-
-        if self.santa_flight >= 0.0:
-            self.santa_flight += dt
-            if self.santa_flight > 3.6:
-                self.santa_flight = -1.0
-
-        self.next_shooting_star_s -= dt
-        if self.next_shooting_star_s <= 0.0:
-            self.trigger_shooting_star()
-            self.next_shooting_star_s = 9.5
-
-        if self.shooting_star is not None:
-            self.shooting_star["age"] += dt
-            if self.shooting_star["age"] >= self.shooting_star["life"]:
-                self.shooting_star = None
-
-        alive = []
-        for sp in self.sparks:
-            sp[4] += dt
-            if sp[4] < sp[5]:
-                sp[0] += sp[2] * dt
-                sp[1] += sp[3] * dt
-                sp[2] *= 1.0 - min(0.8, 1.5 * dt)
-                sp[3] += 18.0 * dt if sp[7] < 0.9 else -6.0 * dt
-                alive.append(sp)
-        self.sparks = alive
-
-        fw_alive = []
-        for fw in self.fireworks:
-            fw[4] += dt
-            if fw[4] < fw[5]:
-                fw[0] += fw[2] * dt
-                fw[1] += fw[3] * dt
-                fw[2] *= 1.0 - min(0.8, 1.8 * dt)
-                fw[3] = fw[3] * (1.0 - min(0.8, 1.8 * dt)) + 14.0 * dt
-                fw_alive.append(fw)
-        self.fireworks = fw_alive
+                out.append((float(6.0 + rng.uniform(0.0, 124.0)), float(105.0 + rng.uniform(0.0, 11.0)), float(rng.uniform(0.0, 6.283))))
+        return out
 
     def _compose_stockings(self, t: float, alb: np.ndarray) -> None:
         """Fast bounding-box restore & affine sway for stockings only (~15x less copy)."""
@@ -1526,10 +1352,9 @@ class Room:
             dst_dep[vis] = spec["z"]
 
     def _render_fire(self, t: float, hdr: np.ndarray, bounce_irrad: np.ndarray) -> None:
-        """Render swirling roaring firebox flames over a blazing coal bed + sparks."""
+        """Render swirling roaring firebox flames over a blazing coal bed."""
         t_fire_start = GROUP_WINDOWS["the fire"][0]
-        base_lvl = float(smooth((t - t_fire_start) / 0.85)) if t >= t_fire_start else 0.0
-        fire_level = min(1.38, max(base_lvl, self.fire_flare * 1.15))
+        fire_level = float(smooth((t - t_fire_start) / 0.85)) if t >= t_fire_start else 0.0
         if fire_level <= 0.01:
             return
 
@@ -1562,30 +1387,10 @@ class Room:
         ember_band = self._fire_ember * (0.98 + 0.12 * math.sin(t * 5.4))
         heat = np.clip(flame_density * 0.96 + ember_band * 1.32 * min(fire_level, 1.15), 0.0, 1.50)
 
-        if self.fire_mode_idx == 1:
-            # Mystic Cobalt Blue driftwood hearth fire
-            c_low = rgb(0.08, 0.22, 0.98)
-            c_mid = rgb(0.24, 0.72, 1.48)
-            c_top = rgb(1.25, 1.62, 1.85)
-            bounce_base = rgb(0.28, 0.65, 1.38)
-        elif self.fire_mode_idx == 2:
-            # Enchanted Emerald Magic hearth fire
-            c_low = rgb(0.06, 0.85, 0.22)
-            c_mid = rgb(0.28, 1.38, 0.55)
-            c_top = rgb(1.30, 1.75, 1.20)
-            bounce_base = rgb(0.25, 1.22, 0.48)
-        elif self.fire_mode_idx == 3:
-            # Phoenix Prism color-cycling magic fire
-            ph = t * 1.4
-            c_low = rgb(0.7 + 0.5 * math.sin(ph), 0.4 + 0.4 * math.sin(ph + 2.1), 0.5 + 0.5 * math.sin(ph + 4.2))
-            c_mid = rgb(1.0 + 0.4 * math.sin(ph + 1.0), 0.9 + 0.4 * math.sin(ph + 3.1), 1.0 + 0.4 * math.sin(ph + 5.2))
-            c_top = rgb(1.65, 1.60, 1.45)
-            bounce_base = c_mid * 0.78
-        else:
-            c_low = rgb(0.95, 0.14, 0.02)
-            c_mid = rgb(1.32, 0.62, 0.09)
-            c_top = rgb(1.75, 1.56, 0.96)
-            bounce_base = rgb(1.25, 0.52, 0.14)
+        c_low = rgb(0.95, 0.14, 0.02)
+        c_mid = rgb(1.32, 0.62, 0.09)
+        c_top = rgb(1.75, 1.56, 0.96)
+        bounce_base = rgb(1.25, 0.52, 0.14)
 
         t1 = np.clip(heat * 1.72, 0.0, 1.0)[:, :, None]
         t2 = np.clip((heat - 0.56) * 1.75, 0.0, 1.0)[:, :, None]
@@ -1610,107 +1415,56 @@ class Room:
         bounce_irrad[108:] += self.fire_bounce_mask[108:, :, None] * fire_bounce[None, None, :]
 
     def _render_window_extras(self, t: float, hdr: np.ndarray) -> None:
-        """Render aurora borealis (if active), shooting stars, and 2-layer winter snow."""
-        # Northern Lights Aurora Borealis in dark sky panes
-        if self.aurora_enabled or self.theme_idx == 2:
-            y0, y1, x0, x1 = 28, 134, 207, W
-            sky_sub = self.window_sky_only[y0:y1, x0:x1]
-            xx = XX[y0:y1, x0:x1]
-            yy = YY[y0:y1, x0:x1]
-            y_b1 = 54.0 + 12.0 * np.sin(xx * 0.12 + t * 0.9) + 4.0 * np.sin(xx * 0.24 - t * 0.55)
-            d1 = yy - y_b1
-            band1 = np.where(d1 < 0.0, np.exp(-((d1 / 17.0) ** 2)), np.exp(-((d1 / 7.0) ** 2)))
-            y_b2 = 76.0 + 10.0 * np.cos(xx * 0.095 - t * 0.7) + 4.0 * np.sin(xx * 0.21 + t * 0.85)
-            d2 = yy - y_b2
-            band2 = np.where(d2 < 0.0, np.exp(-((d2 / 16.0) ** 2)), np.exp(-((d2 / 8.0) ** 2)))
-            band3 = np.exp(-(((yy - (44.0 + 8.0 * np.sin(xx * 0.15 - t * 0.6))) / 12.0) ** 2))
-            shimmer = 0.58 + 0.42 * np.sin(xx * 0.42 + t * 2.5 + np.sin(yy * 0.07))
-            aur = (
-                band1[:, :, None] * shimmer[:, :, None] * rgb(0.09, 0.64, 0.36)[None, None, :]
-                + band2[:, :, None] * shimmer[:, :, None] * rgb(0.18, 0.34, 0.62)[None, None, :]
-                + band3[:, :, None] * shimmer[:, :, None] * rgb(0.34, 0.14, 0.48)[None, None, :]
-            )
-            sub_h = hdr[y0:y1, x0:x1]
-            sub_h[sky_sub] += aur[sky_sub]
+        """Render Aurora Borealis, Winter Frost glass glints, and swirling Blizzard snow."""
+        y0, y1, x0, x1 = 28, 134, 207, W
+        sky_sub = self.window_sky_only[y0:y1, x0:x1]
+        xx = XX[y0:y1, x0:x1]
+        yy = YY[y0:y1, x0:x1]
+        y_b1 = 54.0 + 12.0 * np.sin(xx * 0.12 + t * 0.9) + 4.0 * np.sin(xx * 0.24 - t * 0.55)
+        d1 = yy - y_b1
+        band1 = np.where(d1 < 0.0, np.exp(-((d1 / 17.0) ** 2)), np.exp(-((d1 / 7.0) ** 2)))
+        y_b2 = 76.0 + 10.0 * np.cos(xx * 0.095 - t * 0.7) + 4.0 * np.sin(xx * 0.21 + t * 0.85)
+        d2 = yy - y_b2
+        band2 = np.where(d2 < 0.0, np.exp(-((d2 / 16.0) ** 2)), np.exp(-((d2 / 8.0) ** 2)))
+        band3 = np.exp(-(((yy - (44.0 + 8.0 * np.sin(xx * 0.15 - t * 0.6))) / 12.0) ** 2))
+        shimmer = 0.58 + 0.42 * np.sin(xx * 0.42 + t * 2.5 + np.sin(yy * 0.07))
+        aur = (
+            band1[:, :, None] * shimmer[:, :, None] * rgb(0.09, 0.64, 0.36)[None, None, :]
+            + band2[:, :, None] * shimmer[:, :, None] * rgb(0.18, 0.34, 0.62)[None, None, :]
+            + band3[:, :, None] * shimmer[:, :, None] * rgb(0.34, 0.14, 0.48)[None, None, :]
+        )
+        sub_h = hdr[y0:y1, x0:x1]
+        sub_h[sky_sub] += aur[sky_sub]
 
-        # Shooting star diagonal trail across upper window panes
-        if self.shooting_star is not None:
-            st = self.shooting_star
-            u = st["age"] / st["life"]
-            fade = math.sin(u * math.pi)
-            hx = st["x0"] + st["vx"] * st["age"]
-            hy = st["y0"] + st["vy"] * st["age"]
-            for seg in range(10):
-                px = int(round(hx - st["vx"] * seg * 0.018))
-                py = int(round(hy - st["vy"] * seg * 0.018))
-                if 28 <= py < 178 and 207 <= px < W and self.window_pane_open[py, px]:
-                    hdr[py, px] += rgb(1.25, 1.30, 1.48) * fade * ((1.0 - seg / 10.0) ** 1.6)
+        for fx, fy in ((210, 31), (221, 30), (226, 31), (238, 30), (210, 81), (226, 81), (210, 131)):
+            if self.window_pane_open[fy, fx]:
+                hdr[fy, fx] += rgb(0.55, 0.72, 0.96) * (0.60 + 0.35 * math.sin(t * 3.1 + fx))
 
-        # Santa's sleigh + reindeer team silhouette gliding cleanly through upper panes
-        if self.santa_flight >= 0.0:
-            u_s = min(1.0, self.santa_flight / 3.6)
-            sx_sleigh = 242.0 - u_s * 39.0
-            sy_sleigh = 47.0 - 4.0 * math.sin(u_s * math.pi)
-            # Trailing stardust ribbon behind the sleigh
-            for tr in range(1, 11):
-                tx = int(round(sx_sleigh + tr * 1.4))
-                ty = int(round(sy_sleigh + math.sin(tr * 0.9 + t * 8.0) * 0.9))
-                if 28 <= ty < 126 and 207 <= tx < W and self.window_sky_only[ty, tx]:
-                    hdr[ty, tx] += rgb(1.2, 0.95, 0.45) * (0.65 * (1.0 - tr / 11.0))
-            # Compact sleigh body + 2 reindeer + glowing red Rudolph nose ahead
-            for dx, dy in ((0, 0), (1, 0), (2, 0), (1, -1), (2, -1), (3, 0), (-3, 0), (-5, 0), (-8, -1), (-10, -1)):
-                px, py = int(round(sx_sleigh + dx)), int(round(sy_sleigh + dy))
-                if 28 <= py < 126 and 207 <= px < W and self.window_sky_only[py, px]:
-                    hdr[py, px] = rgb(0.04, 0.04, 0.06)
-            nx, ny = int(round(sx_sleigh - 11.0)), int(round(sy_sleigh - 1.0))
-            if 28 <= ny < 126 and 207 <= nx < W and self.window_sky_only[ny, nx]:
-                hdr[ny, nx] = rgb(1.65, 0.18, 0.16)
-
-        # Outdoor night fireworks bursts strictly behind mullions/curtains in sky panes
-        for fx, fy, _, _, age, life, cr, cg, cb in self.fireworks:
-            ix, iy = int(round(fx)), int(round(fy))
-            if 28 <= iy < 176 and 207 <= ix < W and self.window_sky_only[iy, ix]:
-                fade = (1.0 - age / life) ** 1.2
-                hdr[iy, ix] += np.array([cr, cg, cb], dtype=np.float32) * (fade * 1.45)
-
-        # Crisp frosted ice corner glints on panes when frosty theme or blizzard is active
-        if self.blizzard_enabled or self.theme_idx == 2:
-            for fx, fy in ((210, 31), (221, 30), (226, 31), (238, 30), (210, 81), (226, 81), (210, 131)):
-                if self.window_pane_open[fy, fx]:
-                    hdr[fy, fx] += rgb(0.55, 0.72, 0.96) * (0.60 + 0.35 * math.sin(t * 3.1 + fx))
-
-        # Dual-layer snowfall (calm vs swirling blizzard)
         win_w = 240.0 - 207.0
         win_h = 178.0 - 28.0
-        speed_mul = 2.65 if self.blizzard_enabled else 1.0
-        vx_bias = -14.5 if self.blizzard_enabled else 0.0
-        for idx_s, (x0, y0, vy, vx, ph, is_fg) in enumerate(self.snowflakes):
-            if not is_fg and not self.blizzard_enabled:
-                continue
-            if not self.blizzard_enabled and (idx_s & 1):
-                continue
+        speed_mul = 2.65
+        vx_bias = -14.5
+        for x0, y0, vy, vx, ph, is_fg in self.snowflakes:
             sy = int(round(28.0 + ((y0 - 28.0 + t * vy * speed_mul) % win_h)))
             sx = int(round(207.0 + ((x0 - 207.0 + t * (vx + vx_bias) + 2.8 * math.sin(t * 1.8 + ph)) % win_w)))
             if 0 <= sy < H and 0 <= sx < W and self.window_pane_open[sy, sx]:
                 col = rgb(0.86, 0.94, 1.08) if is_fg else rgb(0.56, 0.64, 0.78)
                 hdr[sy, sx] = np.maximum(hdr[sy, sx], col)
-                if self.blizzard_enabled and is_fg and sx + 1 < W and sy > 28 and self.window_pane_open[sy - 1, sx + 1]:
+                if is_fg and sx + 1 < W and sy > 28 and self.window_pane_open[sy - 1, sx + 1]:
                     hdr[sy - 1, sx + 1] += rgb(0.24, 0.30, 0.38)
 
     def _render_greeting(self, t: float, hdr: np.ndarray) -> None:
-        """Render the sequential shimmering MERRY CHRISTMAS greeting over the lower hearth rug."""
+        """Render the sequential frosted MERRY CHRISTMAS greeting over the lower hearth rug."""
         t_start = 15.95
         if t < t_start or not self._greet_glyphs:
             return
-        # Gentle fade-out at end of loop (19.95..20.20s) for silent seamless wrap
         loop_fade = 1.0 if t < 19.90 else float(np.clip((LOOP - t) / 0.30, 0.0, 1.0))
         if loop_fade <= 0.01:
             return
 
-        dim_mul = 0.55 if self.dimmer_enabled else 1.0
         sweep_x = 80.0 + ((t - t_start) * 62.0) % 148.0
+        col = rgb(1.05, 1.32, 1.62)
 
-        # Theme-coordinated radiant lettering colors
         for g in self._greet_glyphs:
             idx = g["idx"]
             t_on = t_start + idx * 0.105
@@ -1728,36 +1482,23 @@ class Room:
             if x0 < 0 or x0 + gw >= W or y0 < 0 or y0 + gh + 1 >= H:
                 continue
 
-            # Soft golden sheen sweep + gentle beat shimmer
             sheen = 1.0 + 0.42 * math.exp(-(((x0 + gw * 0.5) - sweep_x) / 14.0) ** 2)
             alpha = mask * (u_s * loop_fade)
-
-            if self.theme_idx == 1:
-                col = FESTIVAL_COLORS[idx % len(FESTIVAL_COLORS)] * 0.92
-            elif self.theme_idx == 2:
-                col = rgb(1.05, 1.32, 1.62)
-            elif self.theme_idx == 3:
-                col = rgb(1.55, 0.24, 0.26) if (idx % 2 == 0) else rgb(1.48, 1.44, 1.36)
-            else:
-                col = rgb(1.45, 1.12, 0.44)
-
-            glow = col * (flash * sheen * dim_mul)
+            glow = col * (flash * sheen)
             hdr[y0 : y0 + gh, x0 : x0 + gw] += alpha[:, :, None] * glow[None, None, :]
 
-        # Delicate flanking twinkling diamond stars on MERRY row
         stars_u = smooth((t - (t_start + 0.35)) / 0.45) * loop_fade
         if stars_u > 0.02:
-            st_col = rgb(1.18, 1.40, 1.68) if self.theme_idx == 2 else rgb(1.52, 1.24, 0.52)
+            st_col = rgb(1.18, 1.40, 1.68)
             for k, (sx, sy) in enumerate(((102, 255), (186, 255))):
-                tw = (0.65 + 0.35 * math.sin(t * 4.2 + k * 2.1)) * stars_u * dim_mul
+                tw = (0.65 + 0.35 * math.sin(t * 4.2 + k * 2.1)) * stars_u
                 sc = st_col * tw
                 hdr[sy, sx] += sc * 1.15
                 for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
                     hdr[sy + oy, sx + ox] += sc * 0.45
 
     def _render_ambient_extras(self, t: float, hdr: np.ndarray, fire_on: float) -> None:
-        """Render mug steam, cat breathing + heart, ornament glints, fireflies & sparkles."""
-        # Steaming hot cocoa wisps rising above hearth mug (x=104, y=202)
+        """Render mug steam, cat breathing, fireflies, frost crystals, bauble glints & greeting."""
         if fire_on > 0.15 or t > 2.5:
             steam_lvl = 0.35 + 0.55 * fire_on
             for s in range(6):
@@ -1767,43 +1508,30 @@ class Room:
                 if 0 <= sy < H and 0 <= sx < W:
                     hdr[sy, sx] += rgb(0.28, 0.24, 0.20) * ((1.0 - ph) * steam_lvl)
 
-        # Gentle breathing highlight & tiny pixel heart floating above cat when petted
         breath = 0.5 + 0.5 * math.sin(t * 1.45)
         hdr[238, 121] += rgb(0.10, 0.05, 0.02) * breath
         hdr[238, 122] += rgb(0.10, 0.05, 0.02) * breath
-        if self.cat_purr > 0.05:
-            hy = int(round(233.0 - (1.0 - self.cat_purr) * 9.0))
-            hx = 115
-            heart_col = rgb(1.45, 0.32, 0.42) * self.cat_purr
-            for dx, dy in ((-1, -1), (1, -1), (-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (-1, 1), (0, 1), (1, 1), (0, 2)):
-                px, py = hx + dx, hy + dy
-                if 0 <= px < W and 0 <= py < H:
-                    hdr[py, px] += heart_col
 
-        # Enchanted glowing fireflies orbiting lazily around the tree & hearth (E key / Wish Finale)
-        if self.fireflies_enabled:
-            ff_col = rgb(0.85, 1.52, 1.88) if self.theme_idx == 2 else rgb(1.65, 1.38, 0.44)
-            ff_fade = float(smooth((t - 1.2) / 2.2))
-            for cx_f, cy_f, amp, spd, ph in self.fireflies:
-                fx = int(round(cx_f + amp * math.sin(t * spd + ph)))
-                fy = int(round(cy_f + amp * 0.55 * math.cos(t * spd * 1.3 + ph * 1.7)))
-                pulse = (0.35 + 0.75 * ((0.5 + 0.5 * math.sin(t * 3.1 + ph * 3.0)) ** 2)) * ff_fade
-                if pulse > 0.02 and 12 <= fx < W - 12 and 12 <= fy < H - 12:
-                    hdr[fy, fx] += ff_col * (pulse * 1.55)
+        ff_col = rgb(0.85, 1.52, 1.88)
+        ff_fade = float(smooth((t - 1.2) / 2.2))
+        for cx_f, cy_f, amp, spd, ph in self.fireflies:
+            fx = int(round(cx_f + amp * math.sin(t * spd + ph)))
+            fy = int(round(cy_f + amp * 0.55 * math.cos(t * spd * 1.3 + ph * 1.7)))
+            pulse = (0.35 + 0.75 * ((0.5 + 0.5 * math.sin(t * 3.1 + ph * 3.0)) ** 2)) * ff_fade
+            if pulse > 0.02 and 12 <= fx < W - 12 and 12 <= fy < H - 12:
+                hdr[fy, fx] += ff_col * (pulse * 1.55)
+                for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                    hdr[fy + oy, fx + ox] += ff_col * (pulse * 0.55)
+
+        for cx_s, cy_s, ph_s in self._frost_crystals:
+            spk = max(0.0, math.sin(t * 3.2 + ph_s) - 0.35) * 1.65
+            if spk > 0.04:
+                ix, iy = int(round(cx_s)), int(round(cy_s))
+                if 1 <= ix < W - 1 and 1 <= iy < H - 1:
+                    hdr[iy, ix] += rgb(0.85, 1.18, 1.52) * spk
                     for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                        hdr[fy + oy, fx + ox] += ff_col * (pulse * 0.55)
+                        hdr[iy + oy, ix + ox] += rgb(0.32, 0.48, 0.68) * spk
 
-        if self.theme_idx == 2:
-            for cx_s, cy_s, ph_s in self._frost_crystals:
-                spk = max(0.0, math.sin(t * 3.2 + ph_s) - 0.35) * 1.65
-                if spk > 0.04:
-                    ix, iy = int(round(cx_s)), int(round(cy_s))
-                    if 1 <= ix < W - 1 and 1 <= iy < H - 1:
-                        hdr[iy, ix] += rgb(0.85, 1.18, 1.52) * spk
-                        for ox, oy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-                            hdr[iy + oy, ix + ox] += rgb(0.32, 0.48, 0.68) * spk
-
-        # Occasional metallic bauble star-glint across the Christmas tree when lit
         room_lit = float(smooth((t - 4.0) / 5.0))
         if room_lit > 0.25:
             for g_i, (gx, gy) in enumerate(((166, 92), (182, 118), (150, 142), (192, 162), (168, 174))):
@@ -1816,27 +1544,7 @@ class Room:
                     hdr[gy - 1, gx] += gc * 0.45
                     hdr[gy + 1, gx] += gc * 0.45
 
-        # Animated "MERRY CHRISTMAS" greeting appearing smoothly after the finale lights up (t >= 16.0s)
         self._render_greeting(t, hdr)
-
-        # Drifting luminous atmospheric dust motes around tree and fireplace once lit
-        room_lit = float(smooth((t - 4.0) / 5.0))
-        if room_lit > 0.05:
-            for mx, my, spd, ph in self.dust_motes:
-                dy = 45.0 + ((my - 45.0 - t * spd) % 175.0)
-                dx = mx + 2.5 * math.sin(t * 0.8 + ph)
-                ix, iy = int(round(dx)), int(round(dy))
-                if 20 <= iy < H - 20 and 10 <= ix < 210:
-                    tw = max(0.0, math.sin(t * 2.2 + ph)) * 0.35 * room_lit
-                    if tw > 0.02:
-                        hdr[iy, ix] += rgb(1.1, 0.88, 0.48) * tw
-
-        # Interactive mouse sparkles & fireplace burst embers
-        for sx, sy, _, _, age, life, cr, cg, cb in self.sparks:
-            ix, iy = int(round(sx)), int(round(sy))
-            if 0 <= ix < W and 0 <= iy < H:
-                fade = 1.0 - (age / life)
-                hdr[iy, ix] += np.array([cr, cg, cb], dtype=np.float32) * (fade * 1.45)
 
     # ------------------------------------------------------------------
     # Full HDR Frame Synthesis (240x290 -> float32 [0, 1])
@@ -1857,22 +1565,11 @@ class Room:
             fp = self.lt_phase[self.lt_is_flame]
             flicker[self.lt_is_flame] = 0.92 + 0.07 * np.sin(t * 8.4 + fp) + 0.04 * np.sin(t * 15.7 + fp * 1.7)
         beat_pulse = 1.0 + 0.055 * math.sin(2.0 * math.pi * (t / BEAT_SEC))
-        if self.pattern_idx == 1:
-            # Golden wave cascade sweeping down strands
-            pat = 0.52 + 0.58 * np.sin(self.lt_yi * 0.09 - t * 3.8 + self.lt_xi * 0.03)
-        elif self.pattern_idx == 2:
-            # Firefly sparkle chase synchronized to tempo
-            pat = 0.45 + 0.65 * np.maximum(0.0, np.sin(self.lt_phase * 2.5 + t * 5.6))
-        elif self.pattern_idx == 3:
-            # Slow cozy harmonic breathing wave
-            pat = 0.60 + 0.42 * math.sin(t * 1.9 + self.lt_phase * 0.4)
-        else:
-            pat = 0.90 + 0.10 * np.sin(t * 2.8 + self.lt_phase * 2.1)
-        bulb_mod = pat * beat_pulse * (0.28 if self.dimmer_enabled else 1.0)
+        pat = 0.90 + 0.10 * np.sin(t * 2.8 + self.lt_phase * 2.1)
+        bulb_mod = pat * beat_pulse
         weights = on_w * np.where(self.lt_is_flame, flicker, bulb_mod)
 
-        # Select active color theme palette
-        lt_cols = self.lt_palettes[self.theme_idx]
+        lt_cols = self.lt_cols
 
         # 3) Fast multi-band Gaussian irradiance grids
         g_half = self._grid_half
@@ -1906,7 +1603,7 @@ class Room:
         self._up_mid_half += near_half
         _upsample2x(self._up_mid_half, self._diffuse_full)
 
-        amb = self.frost_amb if self.theme_idx == 2 else self.night_amb
+        amb = self.frost_amb
         diffuse = self._diffuse_full
         irrad = self._ldr  # reuse preallocated full-frame buffer for composite irradiance
         np.multiply(diffuse, 0.36, out=irrad)
@@ -1923,7 +1620,7 @@ class Room:
         # Solid 5-point tree topper star & subtle 4-point diffraction cross rays
         star_on = float(np.clip((t - GROUP_WINDOWS["the star"][0]) / 0.25, 0.0, 1.0))
         if star_on > 0.0:
-            star_tint = rgb(1.22, 1.32, 1.55) if self.theme_idx == 2 else rgb(1.25, 0.96, 0.30)
+            star_tint = rgb(1.22, 1.32, 1.55)
             star_glow = star_tint * (star_on * (0.94 + 0.08 * math.sin(2.0 * math.pi * (t / BEAT_SEC))))
             hdr[self._star_mask] += star_glow
             for k in range(1, 7):
@@ -2170,34 +1867,8 @@ def _compute_window_size() -> Tuple[int, int]:
     return int(round(CANVAS_W * scale)), int(round(CANVAS_H * scale))
 
 
-def _draw_transient_badge(
-    target: pygame.Surface,
-    font: pygame.font.Font,
-    lines: List[str],
-    alpha: float,
-) -> None:
-    """Draw a tiny floating translucent badge on press (never shown unprompted)."""
-    if alpha <= 0.02 or not lines:
-        return
-    pad_x, pad_y = 10, 6
-    rendered = [font.render(txt, True, (245, 228, 192)) for txt in lines]
-    bw = max(r.get_width() for r in rendered) + pad_x * 2
-    bh = sum(r.get_height() for r in rendered) + pad_y * 2 + (len(rendered) - 1) * 3
-    box = pygame.Surface((bw, bh), pygame.SRCALPHA)
-    a_bg = int(175 * min(1.0, alpha))
-    a_fg = int(245 * min(1.0, alpha))
-    pygame.draw.rect(box, (14, 14, 20, a_bg), (0, 0, bw, bh), border_radius=7)
-    pygame.draw.rect(box, (190, 145, 70, a_bg), (0, 0, bw, bh), width=1, border_radius=7)
-    y = pad_y
-    for r in rendered:
-        r.set_alpha(a_fg)
-        box.blit(r, (pad_x, y))
-        y += r.get_height() + 3
-    target.blit(box, (12, 12))
-
-
 def main() -> None:
-    """Run the interactive 240x290 3x3 dot-matrix Christmas fireplace animation."""
+    """Run the 240x290 3x3 dot-matrix Christmas fireplace animation."""
     os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
     pygame.mixer.pre_init(SAMPLE_RATE, size=-16, channels=2, buffer=1024)
     pygame.init()
@@ -2211,7 +1882,6 @@ def main() -> None:
     low_surf = pygame.Surface((W, H)).convert()
     canvas_surf = pygame.Surface((CANVAS_W, CANVAS_H)).convert()
     dot_mask_surf = build_dot_mask_surface()
-    toast_font = pygame.font.SysFont("consolas", 14)
 
     sound = None
     muted = False
@@ -2226,20 +1896,8 @@ def main() -> None:
     clock = pygame.time.Clock()
     paused = False
     anim_t = 0.0
-    toast_lines: List[str] = []
-    toast_timer: float = 0.0
-    last_drag_spawn: float = 0.0
     prev_wall = time.perf_counter()
     running = True
-
-    def notify(lines: List[str], dur: float = 2.0) -> None:
-        nonlocal toast_lines, toast_timer
-        toast_lines = lines
-        toast_timer = dur
-
-    def play_sfx(_name: str) -> None:
-        """Keep audio strictly pure Christmas music without separate SFX."""
-        return
 
     while running:
         now = time.perf_counter()
@@ -2249,18 +1907,6 @@ def main() -> None:
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
-            elif event.type == pygame.MOUSEBUTTONDOWN and event.button == 1:
-                gx = (event.pos[0] / max(win_w, 1)) * W
-                gy = (event.pos[1] / max(win_h, 1)) * H
-                tag, sfx = room.handle_click(gx, gy)
-                play_sfx(sfx)
-                notify([tag], dur=1.1)
-            elif event.type == pygame.MOUSEMOTION and event.buttons[0] and (now - last_drag_spawn) > 0.03:
-                last_drag_spawn = now
-                gx = (event.pos[0] / max(win_w, 1)) * W
-                gy = (event.pos[1] / max(win_h, 1)) * H
-                in_fire = 20 <= gx <= 98 and 132 <= gy <= 212
-                room.spawn_spark_burst(gx, gy, count=5, flame_style=in_fire)
             elif event.type == pygame.KEYDOWN:
                 if event.key in (pygame.K_ESCAPE, pygame.K_q):
                     running = False
@@ -2277,92 +1923,18 @@ def main() -> None:
                     if sound is not None:
                         sound.stop()
                         sound.play(loops=-1)
-                    notify(["Replaying from dark"], dur=1.6)
                 elif event.key == pygame.K_n:
                     anim_t = 16.2
-                    notify(["Cozy Finale"], dur=1.4)
                 elif event.key == pygame.K_m:
                     muted = not muted
                     if sound is not None:
                         sound.set_volume(0.0 if muted else 0.85)
-                    notify(["Audio Muted" if muted else "Audio On"], dur=1.3)
-                elif event.key == pygame.K_c:
-                    room.theme_idx = (room.theme_idx + 1) % len(THEME_NAMES)
-                    play_sfx("sparkle")
-                    notify([f"Theme: {THEME_NAMES[room.theme_idx]}"], dur=1.8)
-                elif event.key == pygame.K_i:
-                    room.theme_idx = 0 if room.theme_idx == 2 else 2
-                    play_sfx("sparkle")
-                    notify(["Winter Frost On" if room.theme_idx == 2 else "Theme: Classic Gold"], dur=1.8)
-                elif event.key in (pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4):
-                    room.theme_idx = event.key - pygame.K_1
-                    play_sfx("sparkle")
-                    notify([f"Theme: {THEME_NAMES[room.theme_idx]}"], dur=1.8)
-                elif event.key == pygame.K_l:
-                    room.pattern_idx = (room.pattern_idx + 1) % len(PATTERN_NAMES)
-                    play_sfx("sparkle")
-                    notify([f"Pattern: {PATTERN_NAMES[room.pattern_idx]}"], dur=1.8)
-                elif event.key == pygame.K_b:
-                    room.fire_mode_idx = (room.fire_mode_idx + 1) % len(FIRE_MODES)
-                    play_sfx("magic")
-                    notify([f"Hearth Fire: {FIRE_MODES[room.fire_mode_idx]}"], dur=1.8)
-                elif event.key == pygame.K_e:
-                    room.fireflies_enabled = not room.fireflies_enabled
-                    play_sfx("magic")
-                    notify(["Fireflies On" if room.fireflies_enabled else "Fireflies Off"], dur=1.6)
-                elif event.key == pygame.K_k:
-                    room.trigger_window_firework()
-                    play_sfx("firework")
-                    notify(["Window Firework!"], dur=1.5)
-                elif event.key == pygame.K_f:
-                    room.fire_flare = 1.0
-                    room.spawn_spark_burst(58.0, 194.0, count=28, flame_style=True)
-                    play_sfx("fire")
-                    notify(["Fire Stoked!"], dur=1.3)
-                elif event.key == pygame.K_s:
-                    room.blizzard_enabled = not room.blizzard_enabled
-                    notify(["Blizzard On" if room.blizzard_enabled else "Gentle Snow"], dur=1.5)
-                elif event.key == pygame.K_a:
-                    room.aurora_enabled = not room.aurora_enabled
-                    notify(["Aurora On" if room.aurora_enabled else "Aurora Off"], dur=1.5)
-                elif event.key == pygame.K_g:
-                    room.trigger_santa_flight()
-                    play_sfx("sleigh")
-                    notify(["Santa Sleigh Flyby!"], dur=2.0)
-                elif event.key == pygame.K_d:
-                    room.dimmer_enabled = not room.dimmer_enabled
-                    notify(["Midnight Dimmer On" if room.dimmer_enabled else "Full Glow"], dur=1.6)
-                elif event.key == pygame.K_w:
-                    anim_t = max(anim_t, 16.5)
-                    room.aurora_enabled = True
-                    room.fireflies_enabled = True
-                    room.pattern_idx = 1
-                    room.fire_flare = 1.0
-                    room.trigger_santa_flight()
-                    room.trigger_shooting_star()
-                    room.trigger_window_firework()
-                    room.spawn_spark_burst(172.0, 88.0, count=34, flame_style=False)
-                    play_sfx("firework")
-                    notify(["Christmas Eve Wish!"], dur=2.4)
-                elif event.key in (pygame.K_h, pygame.K_SLASH):
-                    notify(
-                        [
-                            "C / 1-4: Themes  |  I: Winter Frost  |  L: Light Pattern  |  B: Fire Color",
-                            "A: Aurora  |  S: Blizzard  |  E: Fireflies  |  K: Window Fireworks",
-                            "F: Stoke Fire  |  G: Santa Sleigh  |  D: Midnight Dimmer",
-                            "W: Wish Finale  |  N/R: Finale/Replay  |  Drag/Click: Sparkle Magic",
-                        ],
-                        dur=5.0,
-                    )
             elif event.type == pygame.VIDEORESIZE:
                 win_w, win_h = max(240, event.w), max(290, event.h)
                 screen = pygame.display.set_mode((win_w, win_h), pygame.RESIZABLE)
 
         if not paused:
             anim_t = (anim_t + dt) % LOOP
-            room.step_effects(dt, anim_t)
-        if toast_timer > 0.0:
-            toast_timer = max(0.0, toast_timer - dt)
 
         hdr = room.render_hdr(anim_t)
         u8_wh = np.ascontiguousarray((hdr * 255.0).astype(np.uint8).transpose(1, 0, 2))
@@ -2375,9 +1947,6 @@ def main() -> None:
             screen.blit(canvas_surf, (0, 0))
         else:
             pygame.transform.smoothscale(canvas_surf, (win_w, win_h), screen)
-
-        if toast_timer > 0.0:
-            _draw_transient_badge(screen, toast_font, toast_lines, min(1.0, toast_timer * 2.0))
 
         pygame.display.flip()
         clock.tick(FPS)

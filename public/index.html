@@ -46,27 +46,7 @@
       height: 100%;
       display: block;
       image-rendering: auto;
-      cursor: pointer;
-      touch-action: none;
-    }
-    .badge {
-      position: fixed;
-      top: max(10px, env(safe-area-inset-top));
-      left: max(10px, env(safe-area-inset-left));
-      max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
-      padding: 7px 11px;
-      border-radius: 8px;
-      background: rgba(14, 14, 20, 0.84);
-      border: 1px solid rgba(190, 145, 70, 0.78);
-      color: var(--gold);
-      font-size: clamp(11px, 2.8vw, 12px);
-      line-height: 1.45;
-      white-space: pre-wrap;
-      word-break: break-word;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.25s ease;
-      z-index: 6;
+      touch-action: manipulation;
     }
     .audio-pill {
       position: fixed;
@@ -74,9 +54,9 @@
       right: max(10px, env(safe-area-inset-right));
       padding: 7px 12px;
       border-radius: 999px;
-      background: rgba(16, 14, 22, 0.78);
-      border: 1px solid rgba(215, 168, 86, 0.58);
-      color: var(--gold);
+      background: rgba(12, 16, 26, 0.72);
+      border: 1px solid rgba(154, 220, 255, 0.45);
+      color: #e6f6ff;
       font-family: inherit;
       font-size: 11px;
       cursor: pointer;
@@ -90,217 +70,14 @@
       opacity: 0;
       pointer-events: none;
     }
-    .mobile-dock {
-      display: none;
-      position: fixed;
-      bottom: max(10px, env(safe-area-inset-bottom));
-      left: 50%;
-      transform: translateX(-50%);
-      width: min(calc(100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right)), 430px);
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-      z-index: 5;
-    }
-    .app.dock-corner .mobile-dock {
-      left: auto;
-      right: max(12px, env(safe-area-inset-right));
-      transform: none;
-      width: min(372px, calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)));
-    }
-    .dock-bar {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
-      padding: 5px;
-      border-radius: 14px;
-      background: var(--panel-bg);
-      border: 1px solid var(--gold-border);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
-      overflow-x: auto;
-      scrollbar-width: none;
-    }
-    .dock-bar::-webkit-scrollbar { display: none; }
-    .dock-drawer {
-      position: absolute;
-      bottom: calc(100% + 6px);
-      left: 0;
-      right: 0;
-      display: none;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 5px;
-      padding: 8px;
-      border-radius: 14px;
-      background: rgba(12, 12, 18, 0.90);
-      border: 1px solid var(--gold-border);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
-      max-height: 44dvh;
-      overflow-y: auto;
-    }
-    .mobile-dock.expanded .dock-drawer { display: flex; }
-    .ctrl-btn {
-      flex: 1 0 auto;
-      min-height: 29px;
-      padding: 5px 8px;
-      border-radius: 999px;
-      border: 1px solid rgba(215, 168, 86, 0.35);
-      background: rgba(28, 24, 22, 0.78);
-      color: var(--gold);
-      font-family: inherit;
-      font-size: 10.5px;
-      line-height: 1.1;
-      white-space: nowrap;
-      cursor: pointer;
-      transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
-    }
-    @media (max-width: 400px) {
-      .ctrl-btn {
-        padding: 5px 6px;
-        font-size: 10px;
-      }
-    }
-    .ctrl-btn:active { transform: scale(0.95); }
-    .ctrl-btn.active {
-      background: rgba(190, 128, 42, 0.38);
-      border-color: rgba(245, 200, 110, 0.90);
-      box-shadow: 0 0 10px rgba(235, 170, 72, 0.28);
-    }
-    .ctrl-btn.fx-aurora.active {
-      background: rgba(34, 156, 124, 0.34);
-      border-color: rgba(98, 245, 198, 0.85);
-      color: #dcfdf2;
-      box-shadow: 0 0 10px rgba(72, 235, 182, 0.28);
-    }
-    .ctrl-btn.fx-ice.active {
-      background: rgba(58, 134, 206, 0.34);
-      border-color: rgba(154, 220, 255, 0.88);
-      color: #e6f6ff;
-      box-shadow: 0 0 10px rgba(128, 205, 255, 0.30);
-    }
-    .dock-fx {
-      width: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 4px;
-      padding: 4px 5px 0;
-    }
-    .dock-panel {
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-      padding-bottom: 4px;
-      border-radius: 14px;
-      background: var(--panel-bg);
-      border: 1px solid var(--gold-border);
-      backdrop-filter: blur(10px);
-      -webkit-backdrop-filter: blur(10px);
-      box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45);
-    }
-    .dock-panel .dock-bar {
-      border: none;
-      background: transparent;
-      backdrop-filter: none;
-      -webkit-backdrop-filter: none;
-      box-shadow: none;
-      padding: 0 5px;
-    }
-    .dock-drawer .ctrl-btn { flex: 0 1 auto; }
-    .dock-fab {
-      display: none;
-      position: fixed;
-      right: max(12px, env(safe-area-inset-right));
-      bottom: max(12px, env(safe-area-inset-bottom));
-      min-height: 32px;
-      padding: 6px 12px;
-      border-radius: 999px;
-      border: 1px solid var(--gold-border);
-      background: var(--panel-bg);
-      color: var(--gold);
-      font-family: inherit;
-      font-size: 11px;
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      cursor: pointer;
-      z-index: 6;
-    }
-    .mobile-dock {
-      display: flex;
-    }
-    .app.dock-hidden .mobile-dock { display: none !important; }
-    .app.dock-hidden .dock-fab { display: inline-flex; align-items: center; }
-
-    /* Float dock in bottom-right corner on tablets, landscape & desktops so center MERRY CHRISTMAS stays 100% clear */
-    @media (min-width: 640px), (orientation: landscape) and (min-width: 560px) {
-      .mobile-dock {
-        left: auto;
-        right: max(12px, env(safe-area-inset-right));
-        transform: none;
-        width: auto;
-        min-width: 268px;
-        max-width: calc(100vw - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
-      }
-      .mobile-dock .ctrl-btn {
-        flex: 1 0 auto;
-        min-height: 27px;
-        padding: 4px 8px;
-        font-size: 10.5px;
-      }
-      .mobile-dock .dock-bar .ctrl-btn {
-        flex: 0 0 auto;
-      }
-      .mobile-dock .dock-drawer {
-        width: min(360px, calc(100vw - 24px));
-        left: auto;
-        right: 0;
-      }
-    }
   </style>
 </head>
 <body>
   <div id="app" class="app">
     <div class="stage">
       <canvas id="view" width="720" height="870"></canvas>
-      <div id="badge" class="badge"></div>
       <button id="audioPill" class="audio-pill">Click for Christmas music</button>
     </div>
-    <nav id="mobileDock" class="mobile-dock" aria-label="Animation controls">
-      <div class="dock-panel">
-        <div class="dock-fx">
-          <button class="ctrl-btn fx-aurora" data-action="a" id="btnAurora">Aurora</button>
-          <button class="ctrl-btn fx-ice" data-action="s" id="btnBlizzard">Blizzard</button>
-          <button class="ctrl-btn" data-action="e" id="btnFireflies">Fireflies</button>
-          <button class="ctrl-btn fx-ice" data-action="i" id="btnFrost">Winter Frost</button>
-        </div>
-        <div class="dock-bar">
-          <button class="ctrl-btn" data-action="m" id="btnMusic">Music</button>
-          <button class="ctrl-btn" data-action="c">Theme</button>
-          <button class="ctrl-btn" data-action="k">Firework</button>
-          <button class="ctrl-btn" data-action="w">Wish</button>
-          <button class="ctrl-btn" id="btnMore" aria-expanded="false">More</button>
-          <button class="ctrl-btn" id="btnHide" title="Hide controls">Hide</button>
-        </div>
-      </div>
-      <div id="dockDrawer" class="dock-drawer">
-        <button class="ctrl-btn" data-action="l">Pattern</button>
-        <button class="ctrl-btn" data-action="b">Fire Color</button>
-        <button class="ctrl-btn" data-action="f">Stoke Fire</button>
-        <button class="ctrl-btn" data-action="g">Santa</button>
-        <button class="ctrl-btn" data-action="d" id="btnDimmer">Dimmer</button>
-        <button class="ctrl-btn" data-action="n">Finale</button>
-        <button class="ctrl-btn" data-action="r">Replay</button>
-        <button class="ctrl-btn" data-action=" " id="btnPause">Pause</button>
-      </div>
-    </nav>
-    <button id="dockFab" class="dock-fab" aria-label="Show controls">Controls</button>
   </div>
 
 <script>
@@ -318,18 +95,6 @@
     0.46, 0.85, 0.46,
     0.85, 1.00, 0.85,
     0.46, 0.85, 0.46,
-  ];
-
-  const THEME_NAMES = ["Classic Gold", "Festival Multicolor", "Winter Frost", "Candy Cane"];
-  const PATTERN_NAMES = ["Steady Twinkle", "Golden Wave", "Sparkle Chase", "Cozy Breathe"];
-  const FIRE_MODES = ["Cozy Ember", "Mystic Cobalt", "Emerald Magic", "Phoenix Prism"];
-
-  const FESTIVAL_COLORS = [
-    [1.68, 0.24, 0.20],
-    [0.32, 1.58, 0.54],
-    [0.36, 0.82, 1.78],
-    [1.66, 1.20, 0.34],
-    [1.52, 0.48, 1.58],
   ];
 
   const GROUP_WINDOWS = {
@@ -607,10 +372,9 @@
         }
       }
 
-      // Warm room ambiance + fire bounce (soft corner vignette, never black void)
+      // Frosted night ambiance + fire bounce (soft corner vignette, never black void)
       this.vignette = new Float32Array(N);
       this.fireBounceMask = new Float32Array(N);
-      this.nightAmb = new Float32Array(N * 3);
       this.frostAmb = new Float32Array(N * 3);
       for (let py = 0; py < H; py++) {
         const sy = py - oy;
@@ -635,10 +399,6 @@
           this.fireBounceMask[i] = b;
 
           const mb = Math.exp(-(((sx - 226) ** 2) / 4800 + ((sy - 115) ** 2) / 9500));
-          const warm = Math.exp(-(((sx - 120) ** 2 + (sy - 140) ** 2) / 32000));
-          this.nightAmb[i * 3] = 0.068 + 0.028 * mb + 0.018 * warm;
-          this.nightAmb[i * 3 + 1] = 0.072 + 0.036 * mb + 0.014 * warm;
-          this.nightAmb[i * 3 + 2] = 0.105 + 0.065 * mb;
           this.frostAmb[i * 3] = 0.068 + 0.036 * mb;
           this.frostAmb[i * 3 + 1] = 0.088 + 0.051 * mb;
           this.frostAmb[i * 3 + 2] = 0.150 + 0.094 * mb;
@@ -692,25 +452,8 @@
       this._tmpFull = new Float32Array(N * 3);
       this.rgbBytes = new Uint8ClampedArray(N * 4);
 
-      // Interactive state (Aurora & Fireflies showcase live on start; Blizzard & Winter Frost 1-tap ready)
-      this.themeIdx = 0;
-      this.patternIdx = 0;
-      this.fireModeIdx = 0;
-      this.auroraEnabled = true;
-      this.blizzardEnabled = false;
-      this.dimmerEnabled = false;
-      this.firefliesEnabled = true;
-      this.fireFlare = 0;
-      this.catPurr = 0;
-      this.shootingStar = null;
-      this.nextShootingStarS = 6.8;
-      this.santaFlight = -1;
-      this._autoSantaDone = false;
-      this.sparks = [];
-      this.fireworks = [];
-
+      // Active atmosphere: Aurora + Blizzard + Fireflies + Winter Frost
       this.snowflakes = this._initSnow(Math.round(220 * ((this.winBounds.x1 - this.winBounds.x0) / 33)));
-      this.dustMotes = this._initDustMotes(34);
       this.fireflies = this._initFireflies(Math.round(28 * Math.max(1, this.W / 240)));
       this.frostCrystals = this._initFrostCrystals(26);
     }
@@ -1707,17 +1450,13 @@
         });
       }
       this.lights.forEach((lt, i) => {
-        const base = lt.col;
-        let fest = base, frost = base, candy = base;
+        let frost = lt.col;
         if (lt.kind === "bulb" && ["tree lights", "garland", "wreath", "little trees", "red lights"].includes(lt.group)) {
-          fest = FESTIVAL_COLORS[(i * 7 + (lt.group === "red lights" ? 1 : 0)) % FESTIVAL_COLORS.length];
           frost = i % 3 === 0 ? [0.82, 1.18, 1.52] : [1.28, 1.32, 1.40];
-          candy = i % 2 === 0 ? [1.65, 0.20, 0.22] : [1.52, 1.48, 1.42];
         } else if (lt.kind === "star") {
           frost = [1.45, 1.58, 1.85];
-          candy = [1.75, 0.35, 0.35];
         }
-        lt.palettes = [base, fest, frost, candy];
+        lt.frostCol = frost;
       });
     }
 
@@ -1727,16 +1466,6 @@
       const vw = Math.max(10, x1 - x0), vh = Math.max(20, y1 - y0);
       for (let i = 0; i < count; i++) {
         out.push([x0 + rng() * vw, y0 + rng() * vh, 8.5 + rng() * 14.5, -4.5 + rng() * 3.3, rng() * 6.283, i < Math.round(count * 0.38)]);
-      }
-      return out;
-    }
-
-    _initDustMotes(count) {
-      const rng = makeRng(2026), out = [];
-      const sw = Math.max(180, this.sxMax - this.sxMin - 40);
-      const syStart = Math.min(45, this.syMin + 40), sySpan = Math.max(180, this.syMax - syStart - 40);
-      for (let i = 0; i < count; i++) {
-        out.push([this.sxMin + 20 + rng() * sw, syStart + rng() * sySpan, 1.8 + rng() * 2.4, rng() * 6.283]);
       }
       return out;
     }
@@ -1766,95 +1495,6 @@
         }
       }
       return out;
-    }
-
-    spawnSparkBurst(gx, gy, count = 20, flameStyle = false) {
-      for (let i = 0; i < count; i++) {
-        let ang, spd, col, life;
-        if (flameStyle) {
-          ang = -Math.PI * (0.15 + Math.random() * 0.70);
-          spd = 14 + Math.random() * 24;
-          col = [1.55, 0.45 + Math.random() * 0.5, 0.15];
-          life = 0.65 + Math.random() * 0.7;
-        } else {
-          ang = Math.random() * Math.PI * 2;
-          spd = 8 + Math.random() * 18;
-          if (this.themeIdx === 1) col = FESTIVAL_COLORS[(Math.random() * FESTIVAL_COLORS.length) | 0];
-          else if (this.themeIdx === 2) col = [0.95, 1.35, 1.65];
-          else col = [1.55, 1.0 + Math.random() * 0.4, 0.50];
-          life = 0.60 + Math.random() * 0.55;
-        }
-        this.sparks.push([gx, gy, Math.cos(ang) * spd, Math.sin(ang) * spd, 0, life, col[0], col[1], col[2]]);
-      }
-      if (this.sparks.length > 220) this.sparks.splice(0, this.sparks.length - 220);
-    }
-
-    triggerShootingStar() {
-      const { x1, y0 } = this.winBounds;
-      this.shootingStar = { x0: x1 - 1, y0: y0 + 6 + Math.random() * 34, vx: -28, vy: 13, age: 0, life: 1.05 };
-    }
-
-    triggerSantaFlight() { this.santaFlight = 0; }
-
-    triggerWindowFirework() {
-      const { x0, x1, y0 } = this.winBounds;
-      const cx = x0 + 5 + Math.random() * Math.max(12, x1 - x0 - 10);
-      const cy = Math.max(y0 + 12, 34) + Math.random() * 48;
-      const pal = [[1.75, 0.35, 0.35], [0.45, 1.65, 0.65], [0.45, 1.15, 1.85], [1.75, 1.40, 0.45], [1.65, 0.55, 1.70]];
-      const c = pal[(Math.random() * pal.length) | 0];
-      for (let k = 0; k < 22; k++) {
-        const ang = (k * 2 * Math.PI) / 22 + (Math.random() * 0.24 - 0.12);
-        const spd = 10 + Math.random() * 12;
-        this.fireworks.push([cx, cy, Math.cos(ang) * spd, Math.sin(ang) * spd, 0, 0.7 + Math.random() * 0.55, c[0], c[1], c[2]]);
-      }
-      if (this.fireworks.length > 150) this.fireworks.splice(0, this.fireworks.length - 150);
-    }
-
-    handleClick(gx, gy) {
-      const wb = this.winBounds;
-      if (gx >= wb.x0 - 2 && gx <= wb.x1 + 2 && gy >= wb.y0 - 2 && gy <= wb.y1 + 2) {
-        this.triggerShootingStar(); return "Shooting Star!";
-      }
-      if (gx >= 20 && gx <= 98 && gy >= 132 && gy <= 212) {
-        this.fireFlare = 1; this.spawnSparkBurst(gx, gy, 26, true); return "Fire Stoked!";
-      }
-      if ((gx - this.catCenter[0]) ** 2 + (gy - this.catCenter[1]) ** 2 <= 196) {
-        this.catPurr = 1; this.spawnSparkBurst(this.catCenter[0] - 4, this.catCenter[1] - 5, 8, false); return "Purr ~";
-      }
-      if (gx >= 122 && gx <= 228 && gy >= 182 && gy <= 224) {
-        this.spawnSparkBurst(gx, gy, 24, false); return "Presents!";
-      }
-      this.spawnSparkBurst(gx, gy, 20, false);
-      return "Sparkle!";
-    }
-
-    stepEffects(dt, animT) {
-      if (this.fireFlare > 0) this.fireFlare = Math.max(0, this.fireFlare - dt * 0.45);
-      if (this.catPurr > 0) this.catPurr = Math.max(0, this.catPurr - dt * 0.70);
-      if (animT < 1.0) this._autoSantaDone = false;
-      else if (animT >= 16.8 && !this._autoSantaDone && this.santaFlight < 0) { this._autoSantaDone = true; this.triggerSantaFlight(); }
-      if (this.santaFlight >= 0) { this.santaFlight += dt; if (this.santaFlight > 3.6) this.santaFlight = -1; }
-
-      this.nextShootingStarS -= dt;
-      if (this.nextShootingStarS <= 0) { this.triggerShootingStar(); this.nextShootingStarS = 9.5; }
-      if (this.shootingStar) { this.shootingStar.age += dt; if (this.shootingStar.age >= this.shootingStar.life) this.shootingStar = null; }
-
-      for (let i = this.sparks.length - 1; i >= 0; i--) {
-        const sp = this.sparks[i];
-        sp[4] += dt;
-        if (sp[4] >= sp[5]) { this.sparks.splice(i, 1); continue; }
-        sp[0] += sp[2] * dt; sp[1] += sp[3] * dt;
-        sp[2] *= 1 - Math.min(0.8, 1.5 * dt);
-        sp[3] += (sp[7] < 0.9 ? 18 : -6) * dt;
-      }
-      for (let i = this.fireworks.length - 1; i >= 0; i--) {
-        const fw = this.fireworks[i];
-        fw[4] += dt;
-        if (fw[4] >= fw[5]) { this.fireworks.splice(i, 1); continue; }
-        fw[0] += fw[2] * dt; fw[1] += fw[3] * dt;
-        const d = 1 - Math.min(0.8, 1.8 * dt);
-        fw[2] *= d; fw[3] = fw[3] * d + 14 * dt;
-      }
     }
 
     _composeStockings(t) {
@@ -1908,22 +1548,10 @@
     _renderFire(t) {
       const { W, H, N, ox, oy } = this;
       const tStart = GROUP_WINDOWS["the fire"][0];
-      const baseLvl = t >= tStart ? smooth((t - tStart) / 0.85) : 0;
-      const fireLevel = Math.min(1.38, Math.max(baseLvl, this.fireFlare * 1.15));
+      const fireLevel = t >= tStart ? smooth((t - tStart) / 0.85) : 0;
       if (fireLevel <= 0.01) return;
 
-      let cLow = [0.95, 0.14, 0.02], cMid = [1.32, 0.62, 0.09], cTop = [1.75, 1.56, 0.96], bBase = [1.25, 0.52, 0.14];
-      if (this.fireModeIdx === 1) {
-        cLow = [0.08, 0.22, 0.98]; cMid = [0.24, 0.72, 1.48]; cTop = [1.25, 1.62, 1.85]; bBase = [0.28, 0.65, 1.38];
-      } else if (this.fireModeIdx === 2) {
-        cLow = [0.06, 0.85, 0.22]; cMid = [0.28, 1.38, 0.55]; cTop = [1.30, 1.75, 1.20]; bBase = [0.25, 1.22, 0.48];
-      } else if (this.fireModeIdx === 3) {
-        const ph = t * 1.4;
-        cLow = [0.7 + 0.5 * Math.sin(ph), 0.4 + 0.4 * Math.sin(ph + 2.1), 0.5 + 0.5 * Math.sin(ph + 4.2)];
-        cMid = [1.0 + 0.4 * Math.sin(ph + 1.0), 0.9 + 0.4 * Math.sin(ph + 3.1), 1.0 + 0.4 * Math.sin(ph + 5.2)];
-        cTop = [1.65, 1.60, 1.45];
-        bBase = [cMid[0] * 0.78, cMid[1] * 0.78, cMid[2] * 0.78];
-      }
+      const cLow = [0.95, 0.14, 0.02], cMid = [1.32, 0.62, 0.09], cTop = [1.75, 1.56, 0.96], bBase = [1.25, 0.52, 0.14];
 
       const syOff = Math.floor(t * 28) % 64;
       const sxOff = Math.floor(t * 4.5) % 74;
@@ -2009,7 +1637,6 @@
       this._hQuarter.fill(0);
 
       const beatPulse = 1 + 0.055 * Math.sin((2 * Math.PI * t) / BEAT_SEC);
-      const dimMul = this.dimmerEnabled ? 0.28 : 1.0;
 
       for (let i = 0; i < this.lights.length; i++) {
         const lt = this.lights[i];
@@ -2019,18 +1646,13 @@
         if (lt.kind === "flame") {
           mod = 0.92 + 0.07 * Math.sin(t * 8.4 + lt.phase) + 0.04 * Math.sin(t * 15.7 + lt.phase * 1.7);
         } else {
-          let pat;
-          if (this.patternIdx === 1) pat = 0.52 + 0.58 * Math.sin(lt.yi * 0.09 - t * 3.8 + lt.xi * 0.03);
-          else if (this.patternIdx === 2) pat = 0.45 + 0.65 * Math.max(0, Math.sin(lt.phase * 2.5 + t * 5.6));
-          else if (this.patternIdx === 3) pat = 0.60 + 0.42 * Math.sin(t * 1.9 + lt.phase * 0.4);
-          else pat = 0.90 + 0.10 * Math.sin(t * 2.8 + lt.phase * 2.1);
-          mod = pat * beatPulse * dimMul;
+          mod = (0.90 + 0.10 * Math.sin(t * 2.8 + lt.phase * 2.1)) * beatPulse;
         }
         const w = onW * mod;
         lt._w = w;
         if (w <= 0.005 || lt.bx < 0 || lt.bx >= W || lt.by < 0 || lt.by >= H) continue;
 
-        const c = lt.palettes[this.themeIdx];
+        const c = lt.frostCol;
         const pw = w * lt.power;
         const i2 = (Math.min(H2 - 1, lt.by >> 1) * W2 + Math.min(W2 - 1, lt.bx >> 1)) * 3;
         const i4 = (Math.min(H4 - 1, lt.by >> 2) * W4 + Math.min(W4 - 1, lt.bx >> 2)) * 3;
@@ -2054,7 +1676,7 @@
       for (let i = 0; i < N2 * 3; i++) this._upMidHalf[i] += this._nearHalf[i] * 0.78;
       upsample2x(this._upMidHalf, W2, H2, this._diffFull, W, H);
 
-      const amb = this.themeIdx === 2 ? this.frostAmb : this.nightAmb;
+      const amb = this.frostAmb;
       const albW = this._albWork, dif = this._diffFull, emis = this.emisBase, hdr = this._hdr;
       for (let i = 0; i < N; i++) {
         const vig = this.vignette[i], i3 = i * 3;
@@ -2068,9 +1690,7 @@
       const starOn = Math.max(0, Math.min(1, (t - GROUP_WINDOWS["the star"][0]) / 0.25));
       if (starOn > 0) {
         const mul = starOn * (0.94 + 0.08 * Math.sin((2 * Math.PI * t) / BEAT_SEC));
-        const sr = (this.themeIdx === 2 ? 1.22 : 1.25) * mul;
-        const sg = (this.themeIdx === 2 ? 1.32 : 0.96) * mul;
-        const sb = (this.themeIdx === 2 ? 1.55 : 0.30) * mul;
+        const sr = 1.22 * mul, sg = 1.32 * mul, sb = 1.55 * mul;
         for (let i = 0; i < N; i++) {
           if (this.starMask[i]) {
             const i3 = i * 3;
@@ -2091,7 +1711,7 @@
       for (let i = 0; i < this.lights.length; i++) {
         const lt = this.lights[i], w = lt._w;
         if (w <= 0.005) continue;
-        const c = lt.palettes[this.themeIdx];
+        const c = lt.frostCol;
         const cr = c[0] * w, cg = c[1] * w, cb = c[2] * w;
         this._addHdrBuf(lt.bx, lt.by, cr * 1.45, cg * 1.45, cb * 1.45);
         if (lt.kind === "flame") {
@@ -2107,103 +1727,51 @@
         }
       }
 
-      // Outdoor window aurora ribbons, frosted glass, shooting stars, Santa sleigh, fireworks, snow & blizzard
+      // Outdoor window Aurora ribbons, Winter Frost filigree, and Blizzard snowstorm
       const wy0 = Math.max(0, Math.floor(winBounds.y0 + oy));
       const wy1 = Math.min(H, Math.ceil(winBounds.y1 + oy));
       const wx0 = Math.max(0, Math.floor(winBounds.x0 + ox));
       const wx1 = Math.min(W, Math.ceil(winBounds.x1 + ox));
-      const frostActive = this.themeIdx === 2;
-      if (this.auroraEnabled || frostActive) {
-        const wySkyEnd = Math.min(wy1, 145 + oy);
-        for (let py = wy0; py < wySkyEnd; py++) {
-          const sy = py - oy;
-          for (let px = wx0; px < wx1; px++) {
-            const i = py * W + px;
-            if (this.windowSkyOnly[i]) {
-              const sx = px - ox;
-              const y1 = 54 + 12 * Math.sin(sx * 0.12 + t * 0.9) + 4 * Math.sin(sx * 0.24 - t * 0.55);
-              const d1 = sy - y1;
-              const b1 = d1 < 0 ? Math.exp(-((d1 / 17) ** 2)) : Math.exp(-((d1 / 7) ** 2));
-              const y2 = 76 + 10 * Math.cos(sx * 0.095 - t * 0.7) + 4 * Math.sin(sx * 0.21 + t * 0.85);
-              const d2 = sy - y2;
-              const b2 = d2 < 0 ? Math.exp(-((d2 / 16) ** 2)) : Math.exp(-((d2 / 8) ** 2));
-              const b3 = Math.exp(-(((sy - (44 + 8 * Math.sin(sx * 0.15 - t * 0.6))) / 12) ** 2));
-              const ray = 0.58 + 0.42 * Math.sin(sx * 0.42 + t * 2.5 + Math.sin(sy * 0.07));
-              const hi = i * 3;
-              hdr[hi] += (b1 * 0.09 + b2 * 0.18 + b3 * 0.34) * ray;
-              hdr[hi + 1] += (b1 * 0.64 + b2 * 0.34 + b3 * 0.14) * ray;
-              hdr[hi + 2] += (b1 * 0.36 + b2 * 0.62 + b3 * 0.48) * ray;
-            }
+      const wySkyEnd = Math.min(wy1, 145 + oy);
+      for (let py = wy0; py < wySkyEnd; py++) {
+        const sy = py - oy;
+        for (let px = wx0; px < wx1; px++) {
+          const i = py * W + px;
+          if (this.windowSkyOnly[i]) {
+            const sx = px - ox;
+            const y1 = 54 + 12 * Math.sin(sx * 0.12 + t * 0.9) + 4 * Math.sin(sx * 0.24 - t * 0.55);
+            const d1 = sy - y1;
+            const b1 = d1 < 0 ? Math.exp(-((d1 / 17) ** 2)) : Math.exp(-((d1 / 7) ** 2));
+            const y2 = 76 + 10 * Math.cos(sx * 0.095 - t * 0.7) + 4 * Math.sin(sx * 0.21 + t * 0.85);
+            const d2 = sy - y2;
+            const b2 = d2 < 0 ? Math.exp(-((d2 / 16) ** 2)) : Math.exp(-((d2 / 8) ** 2));
+            const b3 = Math.exp(-(((sy - (44 + 8 * Math.sin(sx * 0.15 - t * 0.6))) / 12) ** 2));
+            const ray = 0.58 + 0.42 * Math.sin(sx * 0.42 + t * 2.5 + Math.sin(sy * 0.07));
+            const hi = i * 3;
+            hdr[hi] += (b1 * 0.09 + b2 * 0.18 + b3 * 0.34) * ray;
+            hdr[hi + 1] += (b1 * 0.64 + b2 * 0.34 + b3 * 0.14) * ray;
+            hdr[hi + 2] += (b1 * 0.36 + b2 * 0.62 + b3 * 0.48) * ray;
           }
         }
       }
-      if (this.shootingStar) {
-        const st = this.shootingStar;
-        const fade = Math.sin((st.age / st.life) * Math.PI);
-        const hx = st.x0 + st.vx * st.age, hy = st.y0 + st.vy * st.age;
-        for (let seg = 0; seg < 10; seg++) {
-          const px = Math.round(hx - st.vx * seg * 0.018) + ox;
-          const py = Math.round(hy - st.vy * seg * 0.018) + oy;
-          if (py >= wy0 && py < wy1 && px >= wx0 && px < wx1 && this.windowPaneOpen[py * W + px]) {
-            const k = fade * (1 - seg / 10) ** 1.6;
-            this._addHdrBuf(px, py, 1.25 * k, 1.30 * k, 1.48 * k);
+      for (let py = wy0; py < wy1; py++) {
+        const sy = py - oy;
+        for (let px = wx0; px < wx1; px++) {
+          const i = py * W + px;
+          const fr = this.windowFrost[i];
+          if (fr > 0.04) {
+            const sx = px - ox;
+            const mist = 0.14 * Math.max(0, Math.sin(sx * 0.16 + sy * 0.12 - t * 4.5));
+            const k = fr * 0.56 + mist;
+            const hi = i * 3;
+            hdr[hi] += 0.36 * k; hdr[hi + 1] += 0.54 * k; hdr[hi + 2] += 0.78 * k;
           }
         }
       }
-      if (this.santaFlight >= 0) {
-        const uS = Math.min(1, this.santaFlight / 3.6);
-        const sSpan = Math.max(39, winBounds.x1 - winBounds.x0 + 18);
-        const sxs = (winBounds.x1 + 4) - uS * sSpan, sys = 47 - 4 * Math.sin(uS * Math.PI);
-        for (let tr = 1; tr < 11; tr++) {
-          const tx = Math.round(sxs + tr * 1.4) + ox, ty = Math.round(sys + Math.sin(tr * 0.9 + t * 8) * 0.9) + oy;
-          if (ty >= wy0 && ty < Math.min(wy1, 130 + oy) && tx >= wx0 && tx < wx1 && this.windowSkyOnly[ty * W + tx]) {
-            const k = 0.65 * (1 - tr / 11);
-            this._addHdrBuf(tx, ty, 1.2 * k, 0.95 * k, 0.45 * k);
-          }
-        }
-        for (const p of [[0,0],[1,0],[2,0],[1,-1],[2,-1],[3,0],[-3,0],[-5,0],[-8,-1],[-10,-1]]) {
-          const px = Math.round(sxs + p[0]) + ox, py = Math.round(sys + p[1]) + oy;
-          if (py >= wy0 && py < Math.min(wy1, 130 + oy) && px >= wx0 && px < wx1 && this.windowSkyOnly[py * W + px]) {
-            const hi = (py * W + px) * 3;
-            hdr[hi] = 0.04; hdr[hi + 1] = 0.04; hdr[hi + 2] = 0.06;
-          }
-        }
-        const nx = Math.round(sxs - 11) + ox, ny = Math.round(sys - 1) + oy;
-        if (ny >= wy0 && ny < Math.min(wy1, 130 + oy) && nx >= wx0 && nx < wx1 && this.windowSkyOnly[ny * W + nx]) {
-          const hi = (ny * W + nx) * 3;
-          hdr[hi] = 1.65; hdr[hi + 1] = 0.18; hdr[hi + 2] = 0.16;
-        }
-      }
-      for (const fw of this.fireworks) {
-        const ix = Math.round(fw[0]) + ox, iy = Math.round(fw[1]) + oy;
-        if (iy >= wy0 && iy < wy1 && ix >= wx0 && ix < wx1 && this.windowSkyOnly[iy * W + ix]) {
-          const f = (1 - fw[4] / fw[5]) ** 1.2 * 1.45;
-          this._addHdrBuf(ix, iy, fw[6] * f, fw[7] * f, fw[8] * f);
-        }
-      }
-      if (this.blizzardEnabled || frostActive) {
-        const frostStrength = frostActive ? (this.blizzardEnabled ? 0.56 : 0.44) : 0.24;
-        for (let py = wy0; py < wy1; py++) {
-          const sy = py - oy;
-          for (let px = wx0; px < wx1; px++) {
-            const i = py * W + px;
-            const fr = this.windowFrost[i];
-            if (fr > 0.04) {
-              const sx = px - ox;
-              const mist = this.blizzardEnabled ? (0.14 * Math.max(0, Math.sin(sx * 0.16 + sy * 0.12 - t * 4.5))) : 0;
-              const k = fr * frostStrength + mist;
-              const hi = i * 3;
-              hdr[hi] += 0.36 * k; hdr[hi + 1] += 0.54 * k; hdr[hi + 2] += 0.78 * k;
-            }
-          }
-        }
-      }
-      const spMul = this.blizzardEnabled ? 2.65 : 1.0, vxBias = this.blizzardEnabled ? -14.5 : 0.0;
+      const spMul = 2.65, vxBias = -14.5;
       const winH = Math.max(20, winBounds.y1 - winBounds.y0), winW = Math.max(10, winBounds.x1 - winBounds.x0);
       for (let i = 0; i < this.snowflakes.length; i++) {
         const sf = this.snowflakes[i];
-        if (!sf[5] && !this.blizzardEnabled) continue;
-        if (!this.blizzardEnabled && (i & 1)) continue;
         const py = Math.round(winBounds.y0 + (((sf[1] - winBounds.y0 + t * sf[2] * spMul) % winH) + winH) % winH) + oy;
         const px = Math.round(winBounds.x0 + (((sf[0] - winBounds.x0 + t * (sf[3] + vxBias) + 2.8 * Math.sin(t * 1.8 + sf[4])) % winW) + winW) % winW) + ox;
         if (py >= 0 && py < H && px >= 0 && px < W && this.windowPaneOpen[py * W + px]) {
@@ -2212,14 +1780,14 @@
           if (hdr[hi] < r) hdr[hi] = r;
           if (hdr[hi + 1] < g) hdr[hi + 1] = g;
           if (hdr[hi + 2] < b) hdr[hi + 2] = b;
-          if (this.blizzardEnabled && sf[5] && px + 1 < wx1 && py > wy0 && this.windowPaneOpen[(py - 1) * W + (px + 1)]) {
+          if (sf[5] && px + 1 < wx1 && py > wy0 && this.windowPaneOpen[(py - 1) * W + (px + 1)]) {
             const si = ((py - 1) * W + (px + 1)) * 3;
             hdr[si] += 0.24; hdr[si + 1] += 0.30; hdr[si + 2] += 0.38;
           }
         }
       }
 
-      // Ambient mug steam, breathing cat + pet heart, baubles, fireflies, winter frost crystals, dust motes, greeting
+      // Ambient mug steam, breathing cat, fireflies, winter frost crystals, tree bauble glints, greeting
       const fireProg = t >= GROUP_WINDOWS["the fire"][0] ? smooth((t - GROUP_WINDOWS["the fire"][0]) / 0.85) : 0;
       if (fireProg > 0.15 || t > 2.5) {
         const sl = 0.35 + 0.55 * fireProg;
@@ -2231,33 +1799,24 @@
       const breath = 0.5 + 0.5 * Math.sin(t * 1.45);
       this._addHdr(121, 238, 0.10 * breath, 0.05 * breath, 0.02 * breath);
       this._addHdr(122, 238, 0.10 * breath, 0.05 * breath, 0.02 * breath);
-      if (this.catPurr > 0.05) {
-        const hy = Math.round(233 - (1 - this.catPurr) * 9);
-        for (const d of [[-1,-1],[1,-1],[-2,0],[-1,0],[0,0],[1,0],[2,0],[-1,1],[0,1],[1,1],[0,2]]) {
-          this._addHdr(115 + d[0], hy + d[1], 1.45 * this.catPurr, 0.32 * this.catPurr, 0.42 * this.catPurr);
-        }
-      }
-      if (this.firefliesEnabled) {
-        const ffc = frostActive ? [0.85, 1.52, 1.88] : [1.65, 1.38, 0.44];
-        const ffFade = smooth((t - 1.2) / 2.2);
-        for (const ff of this.fireflies) {
-          const fx = Math.round(ff[0] + ff[2] * Math.sin(t * ff[3] + ff[4]));
-          const fy = Math.round(ff[1] + ff[2] * 0.55 * Math.cos(t * ff[3] * 1.3 + ff[4] * 1.7));
-          const p = (0.35 + 0.75 * (0.5 + 0.5 * Math.sin(t * 3.1 + ff[4] * 3)) ** 2) * ffFade;
-          if (p > 0.02) {
-            this._addHdr(fx, fy, ffc[0] * p * 1.55, ffc[1] * p * 1.55, ffc[2] * p * 1.55);
-            for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) this._addHdr(fx + d[0], fy + d[1], ffc[0] * p * 0.55, ffc[1] * p * 0.55, ffc[2] * p * 0.55);
+      const ffFade = smooth((t - 1.2) / 2.2);
+      for (const ff of this.fireflies) {
+        const fx = Math.round(ff[0] + ff[2] * Math.sin(t * ff[3] + ff[4]));
+        const fy = Math.round(ff[1] + ff[2] * 0.55 * Math.cos(t * ff[3] * 1.3 + ff[4] * 1.7));
+        const p = (0.35 + 0.75 * (0.5 + 0.5 * Math.sin(t * 3.1 + ff[4] * 3)) ** 2) * ffFade;
+        if (p > 0.02) {
+          this._addHdr(fx, fy, 0.85 * p * 1.55, 1.52 * p * 1.55, 1.88 * p * 1.55);
+          for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) {
+            this._addHdr(fx + d[0], fy + d[1], 0.85 * p * 0.55, 1.52 * p * 0.55, 1.88 * p * 0.55);
           }
         }
       }
-      if (frostActive) {
-        for (const fc of this.frostCrystals) {
-          const spk = Math.max(0, Math.sin(t * 3.2 + fc[2]) - 0.35) * 1.65;
-          if (spk > 0.04) {
-            const cx = Math.round(fc[0]), cy = Math.round(fc[1]);
-            this._addHdr(cx, cy, 0.85 * spk, 1.18 * spk, 1.52 * spk);
-            for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) this._addHdr(cx + d[0], cy + d[1], 0.32 * spk, 0.48 * spk, 0.68 * spk);
-          }
+      for (const fc of this.frostCrystals) {
+        const spk = Math.max(0, Math.sin(t * 3.2 + fc[2]) - 0.35) * 1.65;
+        if (spk > 0.04) {
+          const cx = Math.round(fc[0]), cy = Math.round(fc[1]);
+          this._addHdr(cx, cy, 0.85 * spk, 1.18 * spk, 1.52 * spk);
+          for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) this._addHdr(cx + d[0], cy + d[1], 0.32 * spk, 0.48 * spk, 0.68 * spk);
         }
       }
       const roomLit = smooth((t - 4.0) / 5.0);
@@ -2272,25 +1831,11 @@
           }
         });
       }
-      if (roomLit > 0.05) {
-        const syLow = Math.min(45, this.syMin + 40), sySpan = Math.max(175, this.syMax - syLow - 35);
-        for (const dm of this.dustMotes) {
-          const dy = Math.round(syLow + ((((dm[1] - syLow - t * dm[2]) % sySpan) + sySpan) % sySpan));
-          const dx = Math.round(dm[0] + 2.5 * Math.sin(t * 0.8 + dm[3]));
-          const tw = Math.max(0, Math.sin(t * 2.2 + dm[3])) * 0.35 * roomLit;
-          if (tw > 0.02) this._addHdr(dx, dy, 1.1 * tw, 0.88 * tw, 0.48 * tw);
-        }
-      }
-      for (const sp of this.sparks) {
-        const f = (1 - sp[4] / sp[5]) * 1.45;
-        this._addHdr(Math.round(sp[0]), Math.round(sp[1]), sp[6] * f, sp[7] * f, sp[8] * f);
-      }
 
       // Animated MERRY CHRISTMAS dot-matrix greeting over the lower hearth rug (t >= 15.95s)
       if (t >= 15.95 && this._greetGlyphs.length) {
         const lFade = t < 19.90 ? 1.0 : Math.max(0, Math.min(1, (LOOP - t) / 0.30));
         if (lFade > 0.01) {
-          const gDim = this.dimmerEnabled ? 0.55 : 1.0;
           const swX = 80 + ((t - 15.95) * 62) % 148;
           for (const g of this._greetGlyphs) {
             const tOn = 15.95 + g.idx * 0.105;
@@ -2301,15 +1846,8 @@
             const y0 = g.y0 + Math.round((1 - uS) * 2) + oy;
             const x0 = g.x0 + ox;
             const sheen = 1 + 0.42 * Math.exp(-(((g.x0 + g.gw * 0.5 - swX) / 14) ** 2));
-            const aMul = uS * lFade * flash * sheen * gDim;
-            let col;
-            if (this.themeIdx === 1) {
-              const fc = FESTIVAL_COLORS[g.idx % FESTIVAL_COLORS.length];
-              col = [fc[0] * 0.92, fc[1] * 0.92, fc[2] * 0.92];
-            } else if (this.themeIdx === 2) col = [1.05, 1.32, 1.62];
-            else if (this.themeIdx === 3) col = (g.idx % 2 === 0) ? [1.55, 0.24, 0.26] : [1.48, 1.44, 1.36];
-            else col = [1.45, 1.12, 0.44];
-            const c0 = col[0], c1 = col[1], c2 = col[2];
+            const aMul = uS * lFade * flash * sheen;
+            const c0 = 1.05, c1 = 1.32, c2 = 1.62;
 
             for (let r = 0; r < g.gh; r++) {
               const py = y0 + r;
@@ -2326,14 +1864,13 @@
               }
             }
           }
-          const stU = smooth((t - 16.30) / 0.45) * lFade * gDim;
+          const stU = smooth((t - 16.30) / 0.45) * lFade;
           if (stU > 0.02) {
-            const sc = this.themeIdx === 2 ? [1.18, 1.40, 1.68] : [1.52, 1.24, 0.52];
             [[102, 255], [186, 255]].forEach((pt, k) => {
               const tw = (0.65 + 0.35 * Math.sin(t * 4.2 + k * 2.1)) * stU;
-              this._addHdr(pt[0], pt[1], sc[0] * tw * 1.15, sc[1] * tw * 1.15, sc[2] * tw * 1.15);
+              this._addHdr(pt[0], pt[1], 1.18 * tw * 1.15, 1.40 * tw * 1.15, 1.68 * tw * 1.15);
               for (const d of [[1,0],[-1,0],[0,1],[0,-1]]) {
-                this._addHdr(pt[0] + d[0], pt[1] + d[1], sc[0] * tw * 0.45, sc[1] * tw * 0.45, sc[2] * tw * 0.45);
+                this._addHdr(pt[0] + d[0], pt[1] + d[1], 1.18 * tw * 0.45, 1.40 * tw * 0.45, 1.68 * tw * 0.45);
               }
             });
           }
@@ -2514,19 +2051,7 @@
   const dotCtx = dotCanvas.getContext("2d");
 
   const appEl = document.getElementById("app");
-  const badgeEl = document.getElementById("badge");
   const pillEl = document.getElementById("audioPill");
-  const mobileDockEl = document.getElementById("mobileDock");
-  const btnMoreEl = document.getElementById("btnMore");
-  const btnHideEl = document.getElementById("btnHide");
-  const dockFabEl = document.getElementById("dockFab");
-  const btnMusicEl = document.getElementById("btnMusic");
-  const btnAuroraEl = document.getElementById("btnAurora");
-  const btnBlizzardEl = document.getElementById("btnBlizzard");
-  const btnFirefliesEl = document.getElementById("btnFireflies");
-  const btnFrostEl = document.getElementById("btnFrost");
-  const btnDimmerEl = document.getElementById("btnDimmer");
-  const btnPauseEl = document.getElementById("btnPause");
 
   function computeGridSize() {
     const vw = Math.max(240, appEl.clientWidth || window.innerWidth || 390);
@@ -2549,24 +2074,11 @@
   let canvasW = CORE_W * CELL;
   let canvasH = CORE_H * CELL;
 
-  function buildSurfaceForViewport(preserveState = true) {
+  function buildSurfaceForViewport() {
     const [gw, gh] = computeGridSize();
     if (room && room.W === gw && room.H === gh) return;
-    const prev = preserveState && room ? {
-      themeIdx: room.themeIdx,
-      patternIdx: room.patternIdx,
-      fireModeIdx: room.fireModeIdx,
-      auroraEnabled: room.auroraEnabled,
-      blizzardEnabled: room.blizzardEnabled,
-      dimmerEnabled: room.dimmerEnabled,
-      firefliesEnabled: room.firefliesEnabled,
-      fireFlare: room.fireFlare,
-      catPurr: room.catPurr,
-      santaFlight: room.santaFlight,
-    } : null;
 
     room = new Room(gw, gh);
-    if (prev) Object.assign(room, prev);
 
     canvasW = gw * CELL;
     canvasH = gh * CELL;
@@ -2594,7 +2106,7 @@
     dotCtx.putImageData(dotData, 0, 0);
   }
 
-  buildSurfaceForViewport(false);
+  buildSurfaceForViewport();
 
   if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) {
     pillEl.textContent = "Tap for Christmas music";
@@ -2604,170 +2116,50 @@
   function scheduleResize() {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {
-      buildSurfaceForViewport(true);
-      syncUiState();
+      buildSurfaceForViewport();
     }, 90);
   }
   window.addEventListener("resize", scheduleResize);
   window.addEventListener("orientationchange", scheduleResize);
   if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleResize);
 
-  let paused = false, animT = 0, badgeTimer = 0, dragging = false, activePointerId = null, lastDrag = 0;
-  function notify(text, sec = 2.0) {
-    badgeEl.textContent = text;
-    badgeEl.style.opacity = "1";
-    badgeTimer = sec;
-  }
+  let paused = false, animT = 0;
 
-  function syncUiState() {
-    btnMusicEl.textContent = isMuted ? "Muted" : "Music";
-    btnMusicEl.classList.toggle("active", !isMuted && musicStarted);
-    btnAuroraEl.classList.toggle("active", room.auroraEnabled);
-    btnBlizzardEl.classList.toggle("active", room.blizzardEnabled);
-    btnFirefliesEl.classList.toggle("active", room.firefliesEnabled);
-    btnFrostEl.classList.toggle("active", room.themeIdx === 2);
-    btnDimmerEl.classList.toggle("active", room.dimmerEnabled);
-    btnPauseEl.textContent = paused ? "Resume" : "Pause";
-    btnPauseEl.classList.toggle("active", paused);
-  }
-
-  function triggerAction(k) {
+  function startAudioFromGesture() {
     ensureMusic();
-    if (audioCtx && audioCtx.state === "running") pillEl.classList.add("hidden");
-    if (k === " ") {
-      paused = !paused;
-      if (audioCtx) paused ? audioCtx.suspend() : audioCtx.resume();
-      notify(paused ? "Paused" : "Playing", 1.2);
-    } else if (k === "r") {
-      animT = 0; paused = false; notify("Replaying from dark", 1.6);
-    } else if (k === "n") {
-      animT = 16.2; notify("Cozy Finale", 1.4);
-    } else if (k === "m") {
-      isMuted = !isMuted;
-      if (masterGain) masterGain.gain.value = isMuted ? 0 : 0.85;
-      notify(isMuted ? "Music Muted" : "Music On", 1.3);
-    } else if (k === "c") {
-      room.themeIdx = (room.themeIdx + 1) % THEME_NAMES.length;
-      notify("Theme: " + THEME_NAMES[room.themeIdx], 1.8);
-    } else if (k === "i") {
-      room.themeIdx = room.themeIdx === 2 ? 0 : 2;
-      notify(room.themeIdx === 2 ? "Winter Frost On" : "Theme: Classic Gold", 1.8);
-    } else if (k >= "1" && k <= "4") {
-      room.themeIdx = Number(k) - 1;
-      notify("Theme: " + THEME_NAMES[room.themeIdx], 1.8);
-    } else if (k === "l") {
-      room.patternIdx = (room.patternIdx + 1) % PATTERN_NAMES.length;
-      notify("Pattern: " + PATTERN_NAMES[room.patternIdx], 1.8);
-    } else if (k === "b") {
-      room.fireModeIdx = (room.fireModeIdx + 1) % FIRE_MODES.length;
-      notify("Hearth Fire: " + FIRE_MODES[room.fireModeIdx], 1.8);
-    } else if (k === "e") {
-      room.firefliesEnabled = !room.firefliesEnabled;
-      notify(room.firefliesEnabled ? "Fireflies On" : "Fireflies Off", 1.5);
-    } else if (k === "k") {
-      room.triggerWindowFirework();
-      notify("Window Firework!", 1.5);
-    } else if (k === "f") {
-      room.fireFlare = 1.0; room.spawnSparkBurst(58, 194, 28, true); notify("Fire Stoked!", 1.3);
-    } else if (k === "s") {
-      room.blizzardEnabled = !room.blizzardEnabled; notify(room.blizzardEnabled ? "Blizzard On" : "Gentle Snow", 1.5);
-    } else if (k === "a") {
-      room.auroraEnabled = !room.auroraEnabled; notify(room.auroraEnabled ? "Aurora On" : "Aurora Off", 1.5);
-    } else if (k === "g") {
-      room.triggerSantaFlight(); notify("Santa Sleigh Flyby!", 2.0);
-    } else if (k === "d") {
-      room.dimmerEnabled = !room.dimmerEnabled; notify(room.dimmerEnabled ? "Midnight Dimmer On" : "Full Glow", 1.6);
-    } else if (k === "w") {
-      animT = Math.max(animT, 16.5);
-      room.auroraEnabled = true; room.firefliesEnabled = true; room.blizzardEnabled = true; room.patternIdx = 1; room.fireFlare = 1.0;
-      room.triggerSantaFlight(); room.triggerShootingStar(); room.triggerWindowFirework();
-      room.spawnSparkBurst(172, 88, 34, false);
-      notify("Christmas Eve Wish!", 2.4);
-    } else if (k === "h" || k === "?") {
-      notify(
-        "C / 1-4: Themes  |  I: Winter Frost  |  L: Pattern  |  B: Fire Color\n" +
-        "A: Aurora  |  S: Blizzard  |  E: Fireflies  |  K: Fireworks\n" +
-        "F: Stoke Fire  |  G: Santa Sleigh  |  D: Midnight Dimmer\n" +
-        "W: Wish Finale  |  N/R: Finale/Replay  |  Space/M: Pause/Mute",
-        4.5
-      );
+    if (audioCtx) {
+      if (audioCtx.state === "running") pillEl.classList.add("hidden");
+      else audioCtx.resume().then(() => { pillEl.classList.add("hidden"); });
     }
-    syncUiState();
   }
 
   pillEl.addEventListener("click", (e) => {
     e.stopPropagation();
-    ensureMusic();
-    if (audioCtx) audioCtx.resume().then(() => { pillEl.classList.add("hidden"); syncUiState(); });
+    startAudioFromGesture();
   });
 
-  mobileDockEl.addEventListener("click", (ev) => {
-    const btn = ev.target.closest("[data-action]");
-    if (!btn) return;
-    triggerAction(btn.getAttribute("data-action"));
-  });
-
-  btnMoreEl.addEventListener("click", () => {
-    const expanded = mobileDockEl.classList.toggle("expanded");
-    btnMoreEl.textContent = expanded ? "Less" : "More";
-    btnMoreEl.classList.toggle("active", expanded);
-    btnMoreEl.setAttribute("aria-expanded", String(expanded));
-  });
-
-  btnHideEl.addEventListener("click", () => {
-    appEl.classList.remove("desktop-open");
-    appEl.classList.add("dock-hidden");
-  });
-
-  dockFabEl.addEventListener("click", () => {
-    appEl.classList.remove("dock-hidden");
-    appEl.classList.add("desktop-open");
-  });
-
-  function canvasCoords(ev) {
-    const r = canvas.getBoundingClientRect();
-    return [
-      ((ev.clientX - r.left) / Math.max(r.width, 1)) * room.W - room.ox,
-      ((ev.clientY - r.top) / Math.max(r.height, 1)) * room.H - room.oy,
-    ];
-  }
-
-  canvas.addEventListener("pointerdown", (ev) => {
-    ensureMusic();
-    if (audioCtx && audioCtx.state === "running") pillEl.classList.add("hidden");
-    syncUiState();
-    if (activePointerId !== null && activePointerId !== ev.pointerId) return;
-    activePointerId = ev.pointerId;
-    dragging = true;
-    try { canvas.setPointerCapture(ev.pointerId); } catch (_) {}
-    const [gx, gy] = canvasCoords(ev);
-    notify(room.handleClick(gx, gy), 1.2);
-  });
-  function stopDrag(ev) {
-    if (activePointerId !== null && ev.pointerId !== activePointerId) return;
-    dragging = false;
-    activePointerId = null;
-  }
-  window.addEventListener("pointerup", stopDrag);
-  window.addEventListener("pointercancel", stopDrag);
-  canvas.addEventListener("pointermove", (ev) => {
-    if (!dragging || ev.pointerId !== activePointerId) return;
-    const now = performance.now();
-    if (now - lastDrag > 32) {
-      lastDrag = now;
-      const [gx, gy] = canvasCoords(ev);
-      room.spawnSparkBurst(gx, gy, 5, gx >= 20 && gx <= 98 && gy >= 132 && gy <= 212);
-    }
+  canvas.addEventListener("pointerdown", () => {
+    startAudioFromGesture();
   });
 
   window.addEventListener("keydown", (ev) => {
     const k = ev.key.toLowerCase();
-    if (k === " ") ev.preventDefault();
-    triggerAction(k);
+    startAudioFromGesture();
+    if (k === " ") {
+      ev.preventDefault();
+      paused = !paused;
+      if (audioCtx) paused ? audioCtx.suspend() : audioCtx.resume();
+    } else if (k === "r") {
+      animT = 0; paused = false;
+    } else if (k === "n") {
+      animT = 16.2;
+    } else if (k === "m") {
+      isMuted = !isMuted;
+      if (masterGain) masterGain.gain.value = isMuted ? 0 : 0.85;
+    }
   });
 
   ensureMusic();
-  syncUiState();
 
   let prev = performance.now();
   function frame(now) {
@@ -2775,11 +2167,6 @@
     prev = now;
     if (!paused) {
       animT = (animT + dt) % LOOP;
-      room.stepEffects(dt, animT);
-    }
-    if (badgeTimer > 0) {
-      badgeTimer = Math.max(0, badgeTimer - dt);
-      if (badgeTimer <= 0) badgeEl.style.opacity = "0";
     }
 
     room.renderFrame(animT);
